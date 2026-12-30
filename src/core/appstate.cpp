@@ -318,6 +318,25 @@ bool StateStore::saveSecrets(QString* error)
     return true;
 }
 
+bool StateStore::clearSecrets(QString* error)
+{
+    QString clearError;
+    if (!SecretStore::clear(&clearError)) {
+        if (error)
+            *error = clearError;
+        return false;
+    }
+    m_connectionSecrets = {};
+    m_clashSecret.clear();
+    m_secretsLoaded = false;
+    if (QFile::exists(m_paths.secretsPath()) && !QFile::remove(m_paths.secretsPath())) {
+        if (error)
+            *error = QStringLiteral("cannot remove secrets.bin");
+        return false;
+    }
+    return true;
+}
+
 bool StateStore::saveState(QString* error)
 {
     QJsonArray profiles;
