@@ -11,6 +11,8 @@ on:
       - 'data/**'
       - 'packaging/macos/**'
       - 'tools/build_macos.sh'
+      - 'tools/test_macos.sh'
+      - 'tests/macos_smoke/**'
       - '.github/workflows/build-macos.yml'
 
 jobs:
@@ -39,6 +41,9 @@ jobs:
 
       - name: Build app bundle and DMG
         run: bash tools/build_macos.sh
+
+      - name: Smoke test macOS behavior
+        run: bash tools/test_macos.sh
 
       - name: Upload DMG
         uses: actions/upload-artifact@v4
