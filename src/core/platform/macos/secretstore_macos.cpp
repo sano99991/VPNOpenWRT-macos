@@ -126,6 +126,23 @@ QByteArray SecretStore::entropy()
     return kHeader;
 }
 
+bool SecretStore::clear(QString* error)
+{
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(
+        kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, kService);
+    CFDictionarySetValue(query, kSecAttrAccount, kAccount);
+    const OSStatus status = SecItemDelete(query);
+    CFRelease(query);
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        if (error)
+            *error = securityError(status);
+        return false;
+    }
+    return true;
+}
+
 bool SecretStore::available()
 {
     return true;
