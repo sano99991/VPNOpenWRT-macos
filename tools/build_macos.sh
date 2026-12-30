@@ -54,6 +54,8 @@ fi
 # 2. Configure and compile the Qt application
 pushd "$BUILD_DIR" >/dev/null
 "$QMAKE" "$ROOT/VPNOpenWRT.pro" CONFIG+=release
+# Qt 6.8's macOS mkspec still adds AGL, which was removed in the macOS 26 SDK.
+sed -i '' 's/ -framework AGL//g' Makefile
 make -j"$(sysctl -n hw.ncpu)"
 popd >/dev/null
 
