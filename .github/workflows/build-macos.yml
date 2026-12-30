@@ -43,6 +43,7 @@ jobs:
         run: bash tools/build_macos.sh
 
       - name: Smoke test macOS behavior
+        timeout-minutes: 4
         run: bash tools/test_macos.sh
 
       - name: Upload DMG
