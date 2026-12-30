@@ -37,6 +37,9 @@ win32: RC_ICONS += packaging/sfx/app.ico
 mac {
     CONFIG += app_bundle
     QMAKE_MACOSX_DEPLOYMENT_TARGET = 11.0
+    # Newer macOS SDKs (Xcode 26/27) enable -Werror=implicit-function-declaration,
+    # which trips over Qt 6.8's internal __yield() declaration.
+    QMAKE_CXXFLAGS += -Wno-implicit-function-declaration
     ICON = $$PWD/packaging/macos/VPNOpenWRT.icns
     QMAKE_INFO_PLIST = $$PWD/packaging/macos/Info.plist
 }
