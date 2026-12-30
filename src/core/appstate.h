@@ -47,6 +47,7 @@ public:
     QJsonObject secretsFor(const QString& connectionId) const;
     void setSecretsFor(const QString& connectionId, const QJsonObject& secrets);
     void removeSecretsFor(const QString& connectionId);
+    bool clearSecrets(QString* error = nullptr);
 
     QString clashSecret() const;
     QString ensureClashSecret();
