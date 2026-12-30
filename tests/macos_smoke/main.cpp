@@ -1,3 +1,4 @@
+#include "appstate.h"
 #include "coreprocess.h"
 #include "logger.h"
 #include "paths.h"
@@ -127,6 +128,25 @@ int main(int argc, char* argv[])
           QString::fromUtf8(pgrep.readAllStandardOutput()).trimmed());
     QFile::remove(configPath);
     QFile::remove(configPath + QStringLiteral(".stop"));
+
+    check(vpn::CoreProcess::canStartWithoutPassword(),
+          "CI runner uses passwordless sudo (no interactive prompt)");
+
+    // Reset keys: Keychain item and secrets.bin must both be removable.
+    QString resetError;
+    const QByteArray doomedBlob = vpn::SecretStore::protect(QByteArrayLiteral("old-key"), &resetError);
+    QFile doomedFile(paths.secretsPath());
+    if (doomedFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        doomedFile.write(doomedBlob);
+        doomedFile.close();
+    }
+    check(!doomedBlob.isEmpty() && vpn::SecretStore::clear(&resetError),
+          "SecretStore::clear succeeded", resetError);
+    check(vpn::SecretStore::unprotect(doomedBlob, &resetError).isEmpty(),
+          "Keychain entry removed by SecretStore::clear");
+    vpn::StateStore store(paths);
+    check(store.clearSecrets(&resetError) && !QFile::exists(paths.secretsPath()),
+          "StateStore::clearSecrets removes secrets.bin", resetError);
 
     if (!appBinary.isEmpty()) {
         // Seed Russian language and a bound VPN key in Keychain, then launch the
