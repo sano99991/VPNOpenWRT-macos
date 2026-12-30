@@ -8,9 +8,11 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QThread>
 #include <QTimer>
 
 #include <iostream>
@@ -60,10 +62,11 @@ int main(int argc, char* argv[])
     app.setApplicationVersion(QStringLiteral("1.0.0"));
 
     if (argc < 2) {
-        std::cerr << "usage: macos_smoke <path-to-sing-box>" << std::endl;
+        std::cerr << "usage: macos_smoke <path-to-sing-box> [path-to-app-bundle]" << std::endl;
         return 2;
     }
     const QString coreBinary = QString::fromLocal8Bit(argv[1]);
+    const QString appBinary = argc >= 3 ? QString::fromLocal8Bit(argv[2]) : QString();
 
     vpn::AppPaths paths = vpn::AppPaths::resolve();
     QString dirError;
@@ -124,6 +127,69 @@ int main(int argc, char* argv[])
           QString::fromUtf8(pgrep.readAllStandardOutput()).trimmed());
     QFile::remove(configPath);
     QFile::remove(configPath + QStringLiteral(".stop"));
+
+    if (!appBinary.isEmpty()) {
+        // Seed Russian language and a bound VPN key in Keychain, then launch the
+        // real GUI app: it must keep the same PID, language and key.
+        QFile stateFile(paths.statePath());
+        if (stateFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            stateFile.write(R"({"settings":{"language":"ru","routingEnabled":false,)"
+                            R"("restoreActiveConnections":false},"profiles":[],"connections":[]})");
+            stateFile.close();
+        }
+        const QByteArray keyBlob = vpn::SecretStore::protectJson(
+            QJsonObject{{QStringLiteral("connections"),
+                         QJsonObject{{QStringLiteral("test-conn"),
+                                      QJsonObject{{QStringLiteral("privateKey"),
+                                                   QStringLiteral("KEY_MARKER")}}}}}},
+            &secretError);
+        QFile secretsFile(paths.secretsPath());
+        if (!keyBlob.isEmpty() && secretsFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            secretsFile.write(keyBlob);
+            secretsFile.close();
+        }
+
+        qint64 uiPid = 0;
+        const bool launched = QProcess::startDetached(
+            appBinary, {}, QFileInfo(appBinary).absolutePath(), &uiPid);
+        check(launched && uiPid > 0, "GUI app launched", QString::number(uiPid));
+        QEventLoop waitLoop;
+        QTimer::singleShot(3000, &waitLoop, &QEventLoop::quit);
+        waitLoop.exec();
+
+        QProcess ps;
+        ps.start(QStringLiteral("ps"), {QStringLiteral("-p"), QString::number(uiPid),
+                                        QStringLiteral("-o"), QStringLiteral("pid=")});
+        ps.waitForFinished(2000);
+        const QString alivePid = QString::fromUtf8(ps.readAllStandardOutput()).trimmed();
+        check(!alivePid.isEmpty(), "original UI process is still alive (no privileged relaunch)",
+              QString::number(uiPid));
+
+        QFile stateAfter(paths.statePath());
+        const QString stateText = stateAfter.open(QIODevice::ReadOnly)
+            ? QString::fromUtf8(stateAfter.readAll())
+            : QString();
+        check(stateText.contains(QStringLiteral("\"ru\"")),
+              "Russian UI language preserved after launch");
+
+        const QByteArray restoredKey = vpn::SecretStore::unprotect(keyBlob, &secretError);
+        check(restoredKey.contains(QByteArrayLiteral("KEY_MARKER")),
+              "bound VPN key remains accessible in user Keychain", secretError);
+
+        QProcess pgrepUi;
+        pgrepUi.start(QStringLiteral("pgrep"), {QStringLiteral("-fl"), appBinary});
+        pgrepUi.waitForFinished(2000);
+        const QStringList uiLines = QString::fromUtf8(pgrepUi.readAllStandardOutput())
+                                        .trimmed()
+                                        .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        check(uiLines.size() <= 1, "only one UI instance running",
+              QString::number(uiLines.size()));
+
+        QProcess kill;
+        kill.start(QStringLiteral("kill"), {QString::number(uiPid)});
+        kill.waitForFinished(2000);
+        QThread::msleep(400);
+    }
 
     std::cout << "FAILURES: " << g_failures << std::endl;
     return g_failures == 0 ? 0 : 1;
