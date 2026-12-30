@@ -40,8 +40,6 @@ mac {
     # Newer macOS SDKs (Xcode 26/27) enable -Werror=implicit-function-declaration,
     # which trips over Qt 6.8's internal __yield() declaration.
     QMAKE_CXXFLAGS += -Wno-implicit-function-declaration
-    # AGL was removed from the macOS 26 SDK; QtWidgets does not need it directly.
-    LIBS -= -framework AGL
     ICON = $$PWD/packaging/macos/VPNOpenWRT.icns
     QMAKE_INFO_PLIST = $$PWD/packaging/macos/Info.plist
 }
