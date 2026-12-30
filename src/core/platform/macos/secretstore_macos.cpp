@@ -32,7 +32,7 @@ QByteArray cfDataToQByteArray(CFDataRef data)
 {
     if (!data)
         return {};
-    return QByteArray(static_cast<const char*>(CFDataGetBytePtr(data)),
+    return QByteArray(reinterpret_cast<const char*>(CFDataGetBytePtr(data)),
                       static_cast<qsizetype>(CFDataGetLength(data)));
 }
 
