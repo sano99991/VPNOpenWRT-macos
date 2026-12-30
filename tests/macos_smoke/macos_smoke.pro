@@ -11,5 +11,4 @@ INCLUDEPATH += ../../src/app
 HEADERS += ../../src/app/coreprocess.h
 SOURCES += \
     ../../src/app/coreprocess.cpp \
-    ../../src/core/logger.cpp \
     main.cpp
