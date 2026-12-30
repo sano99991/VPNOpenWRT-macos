@@ -6,6 +6,7 @@
 #include "platform/android/androidbridge.h"
 #endif
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
@@ -20,6 +21,42 @@ namespace {
 constexpr int kHealthIntervalMs = 350;
 constexpr int kMaxHealthAttempts = 60; // ~20 seconds including reply time
 constexpr int kStatsIntervalMs = 2000;
+
+#ifdef Q_OS_MAC
+QString shellQuote(const QString& value)
+{
+    return QStringLiteral("'%1'").arg(QString(value).replace(
+        QLatin1Char('\''), QStringLiteral("'\\''")));
+}
+
+QString appleScriptQuote(const QString& value)
+{
+    return QStringLiteral("\"%1\"").arg(QString(value)
+        .replace(QLatin1Char('\\'), QStringLiteral("\\\\"))
+        .replace(QLatin1Char('"'), QStringLiteral("\\\"")));
+}
+
+bool hasPasswordlessSudo()
+{
+    QProcess check;
+    check.start(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("true")});
+    return check.waitForFinished(2000) && check.exitCode() == 0;
+}
+
+// Runs sing-box as root, but keeps the UI untouched: a root watcher stops the
+// core as soon as the user-writable stop flag appears or the UI process exits.
+QString macElevatedShellScript(const QString& corePath, const QString& configPath,
+                               const QString& stopFlag, qint64 uiPid)
+{
+    return QStringLiteral(
+        "rm -f %1; %2 run -c %3 --disable-color & corepid=$!; "
+        "( while [ ! -f %4 ] && kill -0 %5 2>/dev/null; do sleep 0.3; done; "
+        "kill -TERM $corepid 2>/dev/null ) & watcher=$!; "
+        "wait $corepid; status=$?; kill $watcher 2>/dev/null; rm -f %4; exit $status")
+        .arg(shellQuote(stopFlag), shellQuote(corePath), shellQuote(configPath),
+             shellQuote(stopFlag), QString::number(uiPid));
+}
+#endif
 } // namespace
 
 CoreProcess::CoreProcess(QObject* parent)
@@ -135,11 +172,35 @@ void CoreProcess::start(const QString& corePath, const QJsonObject& config, cons
     setState(State::Starting, tr("Core is starting"));
     m_healthTimer.start();
 #else
+    setState(State::Starting, tr("Core is starting"));
+#ifdef Q_OS_MAC
+    // macOS requires root to create a utun interface. Only the core is
+    // authorized — the application is never restarted, so its state, language
+    // and macOS Keychain (VPN secrets) stay intact.
+    const QString stopFlag = configPath + QStringLiteral(".stop");
+    QFile::remove(stopFlag);
+    const QString script = macElevatedShellScript(corePath, configPath, stopFlag,
+                                                  QCoreApplication::applicationPid());
+    if (hasPasswordlessSudo()) {
+        Logger::instance().info(
+            QStringLiteral("starting privileged core via sudo -n: %1 run -c %2")
+                .arg(corePath, configPath));
+        m_process->start(QStringLiteral("sudo"),
+                         {QStringLiteral("-n"), QStringLiteral("sh"), QStringLiteral("-c"), script});
+    } else {
+        Logger::instance().info(
+            QStringLiteral("starting privileged core with administrator authorization: %1 -c %2")
+                .arg(corePath, configPath));
+        const QString appleScript = QStringLiteral("do shell script %1 with administrator privileges")
+            .arg(appleScriptQuote(script));
+        m_process->start(QStringLiteral("osascript"), {QStringLiteral("-e"), appleScript});
+    }
+#else
     Logger::instance().info(
         QStringLiteral("starting core: %1 run -c %2").arg(corePath, configPath));
-    setState(State::Starting, tr("Core is starting"));
     m_process->start(corePath, {QStringLiteral("run"), QStringLiteral("-c"), configPath,
                                 QStringLiteral("--disable-color")});
+#endif
     m_healthTimer.start();
 #endif
 }
@@ -152,6 +213,21 @@ void CoreProcess::stop()
     m_healthPending = false;
 #ifdef Q_OS_ANDROID
     androidbridge::stopVpn();
+#elif defined(Q_OS_MAC)
+    // Signal the root watcher to terminate sing-box; no second admin prompt.
+    const QString stopFlag = m_configPath + QStringLiteral(".stop");
+    QFile flag(stopFlag);
+    if (flag.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        flag.close();
+    if (m_process->state() != QProcess::NotRunning) {
+        if (!m_process->waitForFinished(4000)) {
+            m_process->terminate();
+            if (!m_process->waitForFinished(1500))
+                m_process->kill();
+        }
+    }
+    QFile::remove(stopFlag);
+    readProcessOutput();
 #else
     if (m_process->state() != QProcess::NotRunning) {
         m_process->terminate();
@@ -190,6 +266,15 @@ void CoreProcess::onProcessFinished(int exitCode, QProcess::ExitStatus status)
     if (m_stopRequested || m_state == State::Stopped)
         return;
 
+#ifdef Q_OS_MAC
+    if (m_tail.contains(QStringLiteral("User canceled"), Qt::CaseInsensitive)
+        || m_tail.contains(QStringLiteral("User cancelled"), Qt::CaseInsensitive)) {
+        const QString detail = tr("Administrator authorization was cancelled");
+        Logger::instance().warn(detail);
+        setState(State::Error, detail);
+        return;
+    }
+#endif
     QString detail = status == QProcess::CrashExit
         ? tr("Core crashed")
         : tr("Core exited with code %1").arg(exitCode);
@@ -212,6 +297,13 @@ void CoreProcess::healthCheck()
         return;
     if (++m_healthAttempts > kMaxHealthAttempts) {
         m_healthTimer.stop();
+#ifdef Q_OS_MAC
+        const QString detail = tr("Core did not become ready in time");
+        stop();
+        Logger::instance().error(detail);
+        setState(State::Error, detail);
+        return;
+#else
         m_stopRequested = true;
 #ifdef Q_OS_ANDROID
         androidbridge::stopVpn();
@@ -223,6 +315,7 @@ void CoreProcess::healthCheck()
         Logger::instance().error(detail);
         setState(State::Error, detail);
         return;
+#endif
     }
     m_healthPending = true;
     QNetworkRequest request(QUrl(QStringLiteral("http://127.0.0.1:%1/version").arg(m_port)));
