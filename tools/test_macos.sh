@@ -14,8 +14,12 @@ qmake "$ROOT/tests/macos_smoke/macos_smoke.pro"
 sed -i '' 's/ -framework AGL//g' Makefile
 make -j"$(sysctl -n hw.ncpu)"
 APP_BIN="$ROOT/bin/VPNOpenWRT.app/Contents/MacOS/VPNOpenWRT"
+TIMEOUT=""
+if command -v gtimeout >/dev/null 2>&1; then
+    TIMEOUT="gtimeout 120"
+fi
 if [[ -x "$APP_BIN" ]]; then
-    timeout 120 ./macos_smoke "$CORE" "$APP_BIN"
+    $TIMEOUT ./macos_smoke "$CORE" "$APP_BIN"
 else
-    timeout 120 ./macos_smoke "$CORE"
+    $TIMEOUT ./macos_smoke "$CORE"
 fi
