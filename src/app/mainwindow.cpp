@@ -2693,6 +2693,9 @@ QWidget* MainWindow::buildSettingsPage()
                 "Нажмите «Запустить от имени администратора» и введите пароль учётной записи macOS. "
                 "Автозапуск настраивается через пользовательский LaunchAgent."),
         content);
+    serviceNote->setWordWrap(true);
+    serviceNote->setStyleSheet(QStringLiteral("color: #92400e;"));
+    form->addRow(serviceNote);
 #else
     auto* serviceNote = new QLabel(
         I18n::t("Privileged part: in this preview build the LocalSystem service and persistent WFP guard "
