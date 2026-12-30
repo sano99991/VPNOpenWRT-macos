@@ -40,6 +40,14 @@ QByteArray SecretStore::entropy()
     return QByteArrayLiteral("VPNOpenWRT/secret/1");
 }
 
+bool SecretStore::clear(QString* error)
+{
+    // On Windows the protected blob lives entirely in secrets.bin, which
+    // StateStore::clearSecrets() removes.
+    Q_UNUSED(error);
+    return true;
+}
+
 bool SecretStore::available()
 {
     return true;
