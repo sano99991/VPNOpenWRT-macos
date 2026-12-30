@@ -15,7 +15,7 @@ sed -i '' 's/ -framework AGL//g' Makefile
 make -j"$(sysctl -n hw.ncpu)"
 APP_BIN="$ROOT/bin/VPNOpenWRT.app/Contents/MacOS/VPNOpenWRT"
 if [[ -x "$APP_BIN" ]]; then
-    ./macos_smoke "$CORE" "$APP_BIN"
+    timeout 120 ./macos_smoke "$CORE" "$APP_BIN"
 else
-    ./macos_smoke "$CORE"
+    timeout 120 ./macos_smoke "$CORE"
 fi
