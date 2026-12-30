@@ -46,7 +46,7 @@ QJsonObject minimalConfig(int clashPort, const QString& secret)
       "outbounds": [{"type": "direct", "tag": "direct"}],
       "route": {"rules": [], "final": "direct", "auto_detect_interface": true},
       "experimental": {"clash_api": {"external_controller": "127.0.0.1:%1", "secret": "%2"}}
-    })").arg(clashPort, secret).toUtf8();
+    })").arg(QString::number(clashPort), secret).toUtf8();
     return QJsonDocument::fromJson(json).object();
 }
 
