@@ -12,4 +12,9 @@ mkdir -p "$ROOT/build-macos/smoke"
 cd "$ROOT/build-macos/smoke"
 qmake "$ROOT/tests/macos_smoke/macos_smoke.pro"
 make -j"$(sysctl -n hw.ncpu)"
-./macos_smoke "$CORE"
+APP_BIN="$ROOT/bin/VPNOpenWRT.app/Contents/MacOS/VPNOpenWRT"
+if [[ -x "$APP_BIN" ]]; then
+    ./macos_smoke "$CORE" "$APP_BIN"
+else
+    ./macos_smoke "$CORE"
+fi
