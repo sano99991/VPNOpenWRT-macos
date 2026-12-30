@@ -11,6 +11,7 @@ fi
 mkdir -p "$ROOT/build-macos/smoke"
 cd "$ROOT/build-macos/smoke"
 qmake "$ROOT/tests/macos_smoke/macos_smoke.pro"
+sed -i '' 's/ -framework AGL//g' Makefile
 make -j"$(sysctl -n hw.ncpu)"
 APP_BIN="$ROOT/bin/VPNOpenWRT.app/Contents/MacOS/VPNOpenWRT"
 if [[ -x "$APP_BIN" ]]; then
