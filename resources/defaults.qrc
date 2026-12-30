@@ -1,0 +1,16 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/defaults">
+        <file alias="app.defaults.json">../settings/app.defaults.json</file>
+        <file alias="network.defaults.json">../settings/network.defaults.json</file>
+        <file alias="routing.defaults.json">../settings/routing/routing.defaults.json</file>
+        <file alias="service.defaults.json">../settings/service.defaults.json</file>
+        <file alias="lists.catalog.json">../settings/routing/lists.catalog.json</file>
+        <file alias="lists.materialized.json">../data/lists.materialized.json</file>
+    </qresource>
+    <qresource prefix="/examples">
+        <file alias="01-work-and-ai.json">../settings/routing/profiles/01-work-and-ai.json</file>
+        <file alias="02-personal-and-block.json">../settings/routing/profiles/02-personal-and-block.json</file>
+        <file alias="03-precedence-and-ip.json">../settings/routing/profiles/03-precedence-and-ip.json</file>
+    </qresource>
+</RCC>

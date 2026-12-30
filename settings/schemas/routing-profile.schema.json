@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpnopenwrt.invalid/schemas/routing-profile-1.json",
+  "title": "VPNOpenWRT routing profile",
+  "description": "Переносимый профиль правил. Не содержит ключей, паролей, ссылок подписок и параметров подключений: только символные слоты подключений.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "name", "defaultTarget", "rules"],
+  "properties": {
+    "schema": {"const": "vpnopenwrt/routing-profile@1"},
+    "id": {"$ref": "#/$defs/id"},
+    "name": {"$ref": "#/$defs/localizedName"},
+    "description": {"$ref": "#/$defs/localizedName"},
+    "enabled": {"type": "boolean", "default": true},
+    "defaultTarget": {"$ref": "#/$defs/target"},
+    "connectionSlots": {
+      "type": "array",
+      "default": [],
+      "items": {"$ref": "#/$defs/connectionSlot"}
+    },
+    "rules": {
+      "type": "array",
+      "description": "Порядок массива — приоритет: первый элемент выше следующих.",
+      "items": {"$ref": "#/$defs/rule"}
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "localizedName": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ru", "en"],
+      "properties": {
+        "ru": {"type": "string", "minLength": 1},
+        "en": {"type": "string", "minLength": 1}
+      }
+    },
+    "target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "direct"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "block"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "connectionRef"],
+          "properties": {
+            "kind": {"const": "connection"},
+            "connectionRef": {"$ref": "#/$defs/id"}
+          }
+        }
+      ]
+    },
+    "connectionSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "properties": {
+        "ref": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/localizedName"},
+        "suggestedType": {"$ref": "#/$defs/id"},
+        "note": {"type": "string"}
+      }
+    },
+    "addresses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domains", "readyLists", "ipCidrs"],
+      "properties": {
+        "domains": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "description": "Обычное доменное имя; покрывает сам хост и все поддомены. Без URL, порта и IP."
+          }
+        },
+        "readyLists": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/id"},
+          "description": "Идентификаторы из routing/lists.catalog.json."
+        },
+        "ipCidrs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string"},
+          "description": "IP-адрес или CIDR (IPv4/IPv6), только расширенный режим."
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "enabled", "target", "addresses"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"$ref": "#/$defs/localizedName"},
+        "enabled": {"type": "boolean"},
+        "target": {"$ref": "#/$defs/target"},
+        "addresses": {"$ref": "#/$defs/addresses"}
+      }
+    }
+  }
+}

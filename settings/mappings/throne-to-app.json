@@ -1,0 +1,202 @@
+{
+  "schema": "vpnopenwrt/settings-provenance@1",
+  "id": "throne-to-app",
+  "source": {
+    "product": "Throne",
+    "version": "1.4.7 (установленная сборка от 17.12.2026; upstream tag 1.4.7, ветка dev)",
+    "license": "GPL-3.0",
+    "files": [
+      "include/database/SettingsValues.h",
+      "include/database/entities/RouteRule.h",
+      "include/database/entities/RouteProfile.h",
+      "src/configs/generate_route.cpp",
+      "src/configs/generate_dns.cpp",
+      "src/sys/KillSwitch.cpp, core/internal/guard/*",
+      "src/sys/windows/AutoRun.cpp",
+      "src/engine/headless/*, dist/windows/install-service.bat"
+    ],
+    "note": "Значения установленной копии прочитаны из config/throne.db (read-only). Пользовательские профили отсутствуют, поэтому переносятся только проверенные ключи и значения по умолчанию."
+  },
+  "entries": [
+    {
+      "throneKey": "kill_switch",
+      "installedValue": false,
+      "upstreamDefault": false,
+      "appSetting": "network.failClosed.enabled",
+      "targetValue": true,
+      "action": "changed-by-requirement",
+      "comment": "В Throne kill switch глобален и по умолчанию выключен. В новом приложении fail-closed на уровне подключений включён всегда, поскольку это требование ТЗ, а не опция."
+    },
+    {
+      "throneKey": "tun_mode_enabled / enable_tun_routing",
+      "installedValue": "false / false",
+      "upstreamDefault": "false / false",
+      "appSetting": "network.engine.mode + network.tun.autoRoute",
+      "targetValue": "tun / true",
+      "action": "changed-by-requirement",
+      "comment": "Маршрутизация в продукте возможна только через TUN; при включённом общем выключателе TUN обязателен."
+    },
+    {
+      "throneKey": "vpn_strict_route",
+      "installedValue": true,
+      "upstreamDefault": "true на Windows 10 1507+",
+      "appSetting": "network.tun.strictRoute",
+      "targetValue": true,
+      "action": "kept",
+      "comment": "Строгая маршрутизация TUN сохраняется."
+    },
+    {
+      "throneKey": "vpn_mtu",
+      "installedValue": 1500,
+      "upstreamDefault": 1500,
+      "appSetting": "network.tun.mtu",
+      "targetValue": 1500,
+      "action": "kept",
+      "comment": "Совпадает с шаблоном TUN в Happ (mtu 1500)."
+    },
+    {
+      "throneKey": "vpn_tun_ipv4_cidr",
+      "installedValue": "172.19.0.1/24",
+      "upstreamDefault": "172.19.0.1/24",
+      "appSetting": "network.tun.ipv4.address",
+      "targetValue": "172.19.0.1/24",
+      "action": "kept",
+      "comment": "В Happ/xray встречается 172.19.0.1/30; оставлено значение Throne, так как HostTun::Conflict и guard проверяют адрес TUN."
+    },
+    {
+      "throneKey": "vpn_tun_ipv6_cidr",
+      "installedValue": "fdfe:dcba:9876::1/96",
+      "upstreamDefault": "fdfe:dcba:9876::1/96",
+      "appSetting": "network.tun.ipv6.address",
+      "targetValue": "fdfe:dcba:9876::1/96",
+      "action": "kept-for-tunnel-mode",
+      "comment": "Используется только при network.ipv6.mode=tunnel; при block IPv6-адрес TUN не поднимается."
+    },
+    {
+      "throneKey": "vpn_ipv6",
+      "installedValue": false,
+      "upstreamDefault": false,
+      "appSetting": "network.ipv6.mode",
+      "targetValue": "block",
+      "action": "kept-and-strengthened",
+      "comment": "Вместо простого выключения IPv6 в ядре добавляется явная блокировка IPv6 на WFP и ipv4_only для DNS правил, чтобы не было прямого IPv6-выхода."
+    },
+    {
+      "throneKey": "remote_dns",
+      "installedValue": "https://8.8.8.8/dns-query",
+      "upstreamDefault": "https://8.8.8.8/dns-query",
+      "appSetting": "network.dns.remote.uri",
+      "targetValue": "https://8.8.8.8/dns-query",
+      "action": "kept-and-extended",
+      "comment": "В Throne 1.4.7 dns-remote имеет detour на основной proxy. В новом приложении резолвер для домена правила привязывается к подключению этого правила."
+    },
+    {
+      "throneKey": "direct_dns",
+      "installedValue": "localhost",
+      "upstreamDefault": "localhost",
+      "appSetting": "network.dns.direct.protocol",
+      "targetValue": "system",
+      "action": "kept-renamed",
+      "comment": "Системный резолвер для доменов вне правил и direct-правил."
+    },
+    {
+      "throneKey": "dns_final_out",
+      "installedValue": "remote",
+      "upstreamDefault": "remote",
+      "appSetting": "network.dns.unmatched",
+      "targetValue": "direct",
+      "action": "changed-by-requirement",
+      "comment": "По ТЗ всё, что не попало в правила, идёт напрямую, значит и DNS для незахваченных имён должен идти напрямую. DNS для доменов правил остаётся удалённым и привязанным к подключению."
+    },
+    {
+      "throneKey": "enable_dns_routing",
+      "installedValue": true,
+      "upstreamDefault": true,
+      "appSetting": "network.dns.matchedRule",
+      "targetValue": "resolver-detoured-through-rule-target",
+      "action": "kept-and-extended",
+      "comment": "Базовая DNS-маршрутизация Throne расширяется до резолвера на каждое подключение (или direct/block)."
+    },
+    {
+      "throneKey": "enable_stats",
+      "installedValue": true,
+      "upstreamDefault": true,
+      "appSetting": "network.engine.configBuild.injectProcessBypassForCoreOnly",
+      "targetValue": true,
+      "action": "kept",
+      "comment": "Учёт трафика по подключениям нужен для счётчиков; process-bypass применяется только к служебным процессам ядра и согласуется с WFP allow-list."
+    },
+    {
+      "throneKey": "vpn_private_ranges / disable_private_range_bypass",
+      "installedValue": "default list / false",
+      "upstreamDefault": "defaultTunPrivateRanges() / false",
+      "appSetting": "network.tun.privateRangesBypass + network.tun.privateRanges",
+      "targetValue": "true + defaultTunPrivateRanges()",
+      "action": "kept-and-consistent-with-guard",
+      "comment": "WFP guard разрешает private ranges, но блокирует LAN DNS 53/853."
+    },
+    {
+      "throneKey": "disable_win_admin / windows_set_admin",
+      "installedValue": "false / false",
+      "upstreamDefault": "false / false",
+      "appSetting": "service.processModel.uiElevated",
+      "targetValue": false,
+      "action": "redesigned",
+      "comment": "В новом приложении UI никогда не запускается с правами администратора; привилегированное ядро и WFP принадлежат службе LocalSystem."
+    },
+    {
+      "throneKey": "language",
+      "installedValue": 0,
+      "upstreamDefault": 0,
+      "appSetting": "interface.language",
+      "targetValue": "system",
+      "action": "kept-renamed",
+      "comment": "Доступны ru/en; системный язык выбирает один из них."
+    },
+    {
+      "throneKey": "log_level",
+      "installedValue": "info",
+      "upstreamDefault": "info",
+      "appSetting": "logging.level",
+      "targetValue": "info",
+      "action": "kept",
+      "comment": "Уровень журнала приложения/ядра."
+    },
+    {
+      "throneKey": "sub_auto_update",
+      "installedValue": -30,
+      "upstreamDefault": -30,
+      "appSetting": "subscriptions.autoUpdate",
+      "targetValue": "enabledByDefault=false, intervalMinutes=30",
+      "action": "kept",
+      "comment": "В Throne знак кодирует включённость (отрицательное значение — выключено), величина — минуты. Автообновление доступно, но по умолчанию выключено; ручное обновление включено всегда."
+    },
+    {
+      "throneKey": "route_auto_update",
+      "installedValue": -1440,
+      "upstreamDefault": -1440,
+      "appSetting": "subscriptions.autoUpdate (для списков/профилей)",
+      "targetValue": "интервал 24 ч, по умолчанию выключено до включения пользователем",
+      "action": "kept",
+      "comment": "Значение по умолчанию 1440 минут; знак, как в Throne, означает выключенное автообновление."
+    },
+    {
+      "throneKey": "ruleset_mirror",
+      "installedValue": 1,
+      "upstreamDefault": "1 (Cloudflare)",
+      "appSetting": "внутренний параметр загрузки списков",
+      "targetValue": "не настройка UI 1.0",
+      "action": "internalised",
+      "comment": "Зеркало загрузки rule-set должно быть проверяемым и подписываемым/хешируемым при сборке; пользователю не показывается."
+    },
+    {
+      "throneKey": "inbound_socks_port",
+      "installedValue": 2080,
+      "upstreamDefault": 2080,
+      "appSetting": "внутренний диагностический mixed inbound",
+      "targetValue": "не настройка UI 1.0",
+      "action": "internalised",
+      "comment": "Пользователь не должен направлять приложения в локальный прокси в обход TUN; порт остаётся только для отладки/тестов."
+    }
+  ]
+}

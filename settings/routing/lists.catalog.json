@@ -1,0 +1,237 @@
+{
+  "schema": "vpnopenwrt/list-catalog@1",
+  "revision": 1,
+  "asOf": "2026-12-23",
+  "note": "Логические готовые списки для экрана правил. В поставку 1.0 списки компилируются в доменные suffix/exact-паттерны; исходные теги проверены на 23.12.2026. defaultIncluded=false означает, что список доступен для выбора, но не привязан к подключению автоматически.",
+  "upstream": {
+    "v2flyDomainList": {
+      "repo": "v2fly/domain-list-community",
+      "dataUrlPattern": "https://raw.githubusercontent.com/v2fly/domain-list-community/master/data/{tag}",
+      "licenseNote": "Правила атрибуции и лицензии сохраняются в NOTICE сборочного артефакта."
+    },
+    "throneRuleSet": {
+      "product": "Throne 1.4.7",
+      "observedFiles": [
+        "geosite-ru-blocked.srs",
+        "geosite-ru-available-only-inside.srs",
+        "geosite-gfw.srs"
+      ],
+      "note": "Имена и файлы наблюдались в установленном Throne; при сборке списки пересобираются в собственный формат приложения."
+    }
+  },
+  "lists": [
+    {
+      "id": "ai",
+      "names": {"ru": "AI-сервисы", "en": "AI services"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["openai", "anthropic", "perplexity", "cursor", "category-ai-!cn"]},
+      "note": "OpenAI/ChatGPT, Anthropic/Claude, Perplexity, Cursor и AI-категория."
+    },
+    {
+      "id": "google",
+      "names": {"ru": "Google", "en": "Google"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["google"]}
+    },
+    {
+      "id": "youtube",
+      "names": {"ru": "YouTube", "en": "YouTube"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["youtube"]}
+    },
+    {
+      "id": "telegram",
+      "names": {"ru": "Telegram", "en": "Telegram"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["telegram"]}
+    },
+    {
+      "id": "discord",
+      "names": {"ru": "Discord", "en": "Discord"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["discord"]}
+    },
+    {
+      "id": "meta",
+      "names": {"ru": "Meta (Facebook, Instagram)", "en": "Meta (Facebook, Instagram)"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["meta", "facebook", "instagram"]}
+    },
+    {
+      "id": "x-twitter",
+      "names": {"ru": "X (Twitter)", "en": "X (Twitter)"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["twitter", "x"]}
+    },
+    {
+      "id": "tiktok",
+      "names": {"ru": "TikTok", "en": "TikTok"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["tiktok"]}
+    },
+    {
+      "id": "netflix",
+      "names": {"ru": "Netflix", "en": "Netflix"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["netflix"]}
+    },
+    {
+      "id": "spotify",
+      "names": {"ru": "Spotify", "en": "Spotify"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["spotify"]}
+    },
+    {
+      "id": "steam",
+      "names": {"ru": "Steam", "en": "Steam"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["steam"]}
+    },
+    {
+      "id": "microsoft",
+      "names": {"ru": "Microsoft", "en": "Microsoft"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["microsoft"]}
+    },
+    {
+      "id": "apple",
+      "names": {"ru": "Apple", "en": "Apple"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["apple"]}
+    },
+    {
+      "id": "whatsapp",
+      "names": {"ru": "WhatsApp", "en": "WhatsApp"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["whatsapp"]}
+    },
+    {
+      "id": "zoom",
+      "names": {"ru": "Zoom", "en": "Zoom"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["zoom"]}
+    },
+    {
+      "id": "slack",
+      "names": {"ru": "Slack", "en": "Slack"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["slack"]}
+    },
+    {
+      "id": "notion",
+      "names": {"ru": "Notion", "en": "Notion"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["notion"]}
+    },
+    {
+      "id": "figma",
+      "names": {"ru": "Figma", "en": "Figma"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["figma"]}
+    },
+    {
+      "id": "twitch",
+      "names": {"ru": "Twitch", "en": "Twitch"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["twitch"]}
+    },
+    {
+      "id": "reddit",
+      "names": {"ru": "Reddit", "en": "Reddit"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["reddit"]}
+    },
+    {
+      "id": "linkedin",
+      "names": {"ru": "LinkedIn", "en": "LinkedIn"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["linkedin"]}
+    },
+    {
+      "id": "github",
+      "names": {"ru": "GitHub", "en": "GitHub"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["github"]}
+    },
+    {
+      "id": "cloudflare",
+      "names": {"ru": "Cloudflare", "en": "Cloudflare"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["cloudflare"]}
+    },
+    {
+      "id": "paypal",
+      "names": {"ru": "PayPal", "en": "PayPal"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["paypal"]}
+    },
+    {
+      "id": "binance",
+      "names": {"ru": "Binance", "en": "Binance"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["binance"]}
+    },
+    {
+      "id": "tor",
+      "names": {"ru": "Tor", "en": "Tor"},
+      "kind": "service",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["torproject"]}
+    },
+    {
+      "id": "gfw",
+      "names": {"ru": "Ресурсы из списка GFW", "en": "GFW-listed resources"},
+      "kind": "censorship",
+      "defaultIncluded": false,
+      "source": {"type": "throne-rule-set", "name": "geosite-gfw"},
+      "note": "Доменный список; IP-часть при необходимости задаётся в расширенных правилах отдельно."
+    },
+    {
+      "id": "ru-blocked",
+      "names": {"ru": "Заблокированные в РФ сайты", "en": "Sites blocked in Russia"},
+      "kind": "regional",
+      "defaultIncluded": false,
+      "source": {"type": "throne-rule-set", "name": "geosite-ru-blocked"},
+      "note": "Доменная часть geosite-ru-blocked; geoip-часть в этот каталог не входит."
+    },
+    {
+      "id": "ru-inside",
+      "names": {"ru": "Доступные только из РФ", "en": "Available only inside Russia"},
+      "kind": "regional",
+      "defaultIncluded": false,
+      "source": {"type": "throne-rule-set", "name": "geosite-ru-available-only-inside"}
+    },
+    {
+      "id": "ads",
+      "names": {"ru": "Реклама и трекеры", "en": "Ads and trackers"},
+      "kind": "blocklist",
+      "defaultIncluded": false,
+      "source": {"type": "v2fly-domain-list", "tags": ["category-ads-all"]}
+    }
+  ]
+}

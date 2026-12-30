@@ -1,0 +1,116 @@
+{
+  "schema": "vpnopenwrt/routing-profile@1",
+  "id": "precedence-and-ip",
+  "name": {"ru": "Приоритеты и IP", "en": "Precedence and IP"},
+  "description": {
+    "ru": "Учебный профиль для проверки специфичности доменов, IP-префиксов и конфликтов. Не для повседневного использования.",
+    "en": "Teaching profile for domain specificity, IP prefixes and conflicts. Not for daily use."
+  },
+  "enabled": true,
+  "defaultTarget": {"kind": "direct"},
+  "connectionSlots": [
+    {
+      "ref": "work-wg",
+      "label": {"ru": "Рабочий WireGuard", "en": "Work WireGuard"},
+      "suggestedType": "wireguard"
+    },
+    {
+      "ref": "personal-vless",
+      "label": {"ru": "Личный VLESS", "en": "Personal VLESS"},
+      "suggestedType": "vless"
+    }
+  ],
+  "rules": [
+    {
+      "id": "top-broad",
+      "name": {"ru": "example.org целиком (выше)", "en": "Whole example.org (higher)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": ["example.org"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "specific-shop",
+      "name": {"ru": "shop.example.org точнее", "en": "More specific shop.example.org"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": ["shop.example.org"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "top-tie",
+      "name": {"ru": "tie.example.net (выше)", "en": "tie.example.net (higher)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": ["tie.example.net"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "low-tie",
+      "name": {"ru": "tie.example.net (ниже)", "en": "tie.example.net (lower)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": ["tie.example.net"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "ip-broad",
+      "name": {"ru": "203.0.113.0/24", "en": "203.0.113.0/24"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": [], "readyLists": [], "ipCidrs": ["203.0.113.0/24"]}
+    },
+    {
+      "id": "ip-narrow",
+      "name": {"ru": "203.0.113.128/25 точнее", "en": "More specific 203.0.113.128/25"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": [], "readyLists": [], "ipCidrs": ["203.0.113.128/25"]}
+    },
+    {
+      "id": "ip-tie-first",
+      "name": {"ru": "198.51.100.0/24 (выше)", "en": "198.51.100.0/24 (higher)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": [], "readyLists": [], "ipCidrs": ["198.51.100.0/24"]}
+    },
+    {
+      "id": "ip-tie-second",
+      "name": {"ru": "198.51.100.0/24 (ниже)", "en": "198.51.100.0/24 (lower)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": [], "readyLists": [], "ipCidrs": ["198.51.100.0/24"]}
+    },
+    {
+      "id": "domain-direct",
+      "name": {"ru": "cdn.example.com напрямую", "en": "cdn.example.com direct"},
+      "enabled": true,
+      "target": {"kind": "direct"},
+      "addresses": {"domains": ["cdn.example.com"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "list-ai",
+      "name": {"ru": "Список AI (выше)", "en": "AI list (higher)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": [], "readyLists": ["ai"], "ipCidrs": []}
+    },
+    {
+      "id": "specific-chatgpt",
+      "name": {"ru": "chatgpt.com (ниже, та же точность)", "en": "chatgpt.com (lower, equal specificity)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": ["chatgpt.com"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "specific-openai-api",
+      "name": {"ru": "api.openai.com (ниже, но точнее)", "en": "api.openai.com (lower but more specific)"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {"domains": ["api.openai.com"], "readyLists": [], "ipCidrs": []}
+    },
+    {
+      "id": "ipv6-doc-work",
+      "name": {"ru": "Документационный IPv6-префикс", "en": "Documentation IPv6 prefix"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {"domains": [], "readyLists": [], "ipCidrs": ["2001:db8::/32"]}
+    }
+  ]
+}

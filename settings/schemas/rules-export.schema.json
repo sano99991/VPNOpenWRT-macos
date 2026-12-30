@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vpnopenwrt.invalid/schemas/rules-export-1.json",
+  "title": "VPNOpenWRT rules export",
+  "description": "Файл для обмена правилами. Содержит только правила, готовые списки по идентификаторам и символьные слоты подключений. Ключи, пароли, ссылки подписок и параметры серверов запрещены.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "exportedAt", "generator", "profileName", "containsSecrets", "connectionSlots", "defaultTarget", "rules"],
+  "properties": {
+    "schema": {"const": "vpnopenwrt/rules-export@1"},
+    "exportedAt": {"type": "string", "format": "date-time"},
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1}
+      }
+    },
+    "profileName": {"$ref": "#/$defs/localizedName"},
+    "containsSecrets": {"const": false},
+    "connectionSlots": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/connectionSlot"}
+    },
+    "defaultTarget": {"$ref": "#/$defs/target"},
+    "rules": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/rule"}
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "localizedName": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ru", "en"],
+      "properties": {
+        "ru": {"type": "string", "minLength": 1},
+        "en": {"type": "string", "minLength": 1}
+      }
+    },
+    "target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "direct"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "block"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "connectionRef"],
+          "properties": {
+            "kind": {"const": "connection"},
+            "connectionRef": {"$ref": "#/$defs/id"}
+          }
+        }
+      ]
+    },
+    "connectionSlot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "properties": {
+        "ref": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/localizedName"},
+        "suggestedType": {"$ref": "#/$defs/id"},
+        "note": {"type": "string"}
+      }
+    },
+    "addresses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domains", "readyLists", "ipCidrs"],
+      "properties": {
+        "domains": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+        "readyLists": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+        "ipCidrs": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "enabled", "target", "addresses"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "name": {"$ref": "#/$defs/localizedName"},
+        "enabled": {"type": "boolean"},
+        "target": {"$ref": "#/$defs/target"},
+        "addresses": {"$ref": "#/$defs/addresses"}
+      }
+    }
+  }
+}

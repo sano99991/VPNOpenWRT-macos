@@ -1,0 +1,179 @@
+{
+  "schema": "vpnopenwrt/check-address-cases@1",
+  "note": "Ожидаемые результаты для reference-движка. Проверяются settings/tools/validate_package.py. В production-версии те же результаты обязаны давать собранный sing-box route и DNS-план.",
+  "cases": [
+    {
+      "profile": "profiles/01-work-and-ai.json",
+      "input": "api.openai.com",
+      "expect": {"stage": "domain", "ruleId": "work-ai", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/01-work-and-ai.json",
+      "input": "https://docs.github.com/en/",
+      "expect": {"stage": "domain", "ruleId": "work-github", "target": {"kind": "connection", "connectionRef": "work-ovpn"}}
+    },
+    {
+      "profile": "profiles/01-work-and-ai.json",
+      "input": "example.org",
+      "expect": {"stage": "fallback", "ruleId": null, "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/02-personal-and-block.json",
+      "input": "www.youtube.com",
+      "expect": {"stage": "domain", "ruleId": "personal-video", "target": {"kind": "connection", "connectionRef": "personal-vless"}}
+    },
+    {
+      "profile": "profiles/02-personal-and-block.json",
+      "input": "ads.doubleclick.net",
+      "expect": {"stage": "domain", "ruleId": "ads-block", "target": {"kind": "block"}}
+    },
+    {
+      "profile": "profiles/02-personal-and-block.json",
+      "input": "bank.example.test",
+      "expect": {"stage": "domain", "ruleId": "bank-direct", "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/02-personal-and-block.json",
+      "input": "example.com",
+      "expect": {"stage": "fallback", "ruleId": null, "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "example.org",
+      "expect": {"stage": "domain", "ruleId": "top-broad", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "www.example.org",
+      "expect": {"stage": "domain", "ruleId": "top-broad", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "shop.example.org",
+      "expect": {"stage": "domain", "ruleId": "specific-shop", "target": {"kind": "connection", "connectionRef": "personal-vless"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "https://a.shop.example.org/cart?id=1",
+      "expect": {"stage": "domain", "ruleId": "specific-shop", "target": {"kind": "connection", "connectionRef": "personal-vless"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "tie.example.net",
+      "expect": {"stage": "domain", "ruleId": "top-tie", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "cdn.example.com",
+      "expect": {"stage": "domain", "ruleId": "domain-direct", "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "203.0.113.5",
+      "expect": {"stage": "ip", "ruleId": "ip-broad", "target": {"kind": "connection", "connectionRef": "personal-vless"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "203.0.113.200",
+      "expect": {"stage": "ip", "ruleId": "ip-narrow", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "198.51.100.10",
+      "expect": {"stage": "ip", "ruleId": "ip-tie-first", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "chatgpt.com",
+      "expect": {"stage": "domain", "ruleId": "list-ai", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "api.openai.com",
+      "expect": {"stage": "domain", "ruleId": "specific-openai-api", "target": {"kind": "connection", "connectionRef": "personal-vless"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "www.google.com",
+      "expect": {"stage": "fallback", "ruleId": null, "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "unmatched.example.com",
+      "expect": {"stage": "fallback", "ruleId": null, "target": {"kind": "direct"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "unmatched.example.com",
+      "resolvedIp": "203.0.113.200",
+      "expect": {"stage": "ip", "ruleId": "ip-narrow", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "2001:db8::1",
+      "expect": {"stage": "ip", "ruleId": "ipv6-doc-work", "target": {"kind": "connection", "connectionRef": "work-wg"}}
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "input": "192.0.2.1",
+      "expect": {"stage": "fallback", "ruleId": null, "target": {"kind": "direct"}}
+    }
+  ],
+  "conflictCases": [
+    {
+      "profile": "profiles/01-work-and-ai.json",
+      "expectPairs": []
+    },
+    {
+      "profile": "profiles/02-personal-and-block.json",
+      "expectPairs": []
+    },
+    {
+      "profile": "profiles/03-precedence-and-ip.json",
+      "expectPairs": [
+        {
+          "ruleAId": "top-broad",
+          "ruleBId": "specific-shop",
+          "kind": "domain",
+          "sampleAddress": "shop.example.org",
+          "winnerRuleId": "specific-shop"
+        },
+        {
+          "ruleAId": "top-tie",
+          "ruleBId": "low-tie",
+          "kind": "domain",
+          "sampleAddress": "tie.example.net",
+          "winnerRuleId": "top-tie"
+        },
+        {
+          "ruleAId": "ip-broad",
+          "ruleBId": "ip-narrow",
+          "kind": "ip",
+          "sampleAddress": "203.0.113.128",
+          "winnerRuleId": "ip-narrow"
+        },
+        {
+          "ruleAId": "ip-tie-first",
+          "ruleBId": "ip-tie-second",
+          "kind": "ip",
+          "sampleAddress": "198.51.100.0",
+          "winnerRuleId": "ip-tie-first"
+        },
+        {
+          "ruleAId": "list-ai",
+          "ruleBId": "specific-chatgpt",
+          "kind": "domain",
+          "sampleAddress": "chatgpt.com",
+          "winnerRuleId": "list-ai"
+        },
+        {
+          "ruleAId": "list-ai",
+          "ruleBId": "specific-openai-api",
+          "kind": "domain",
+          "sampleAddress": "api.openai.com",
+          "winnerRuleId": "specific-openai-api"
+        }
+      ]
+    }
+  ]
+}

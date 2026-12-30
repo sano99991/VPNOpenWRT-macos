@@ -1,0 +1,282 @@
+{
+  "schema": "vpnopenwrt/settings-provenance@1",
+  "id": "happ-to-app",
+  "source": {
+    "product": "Happ",
+    "version": "4.5.3 (624)",
+    "vendor": "FlyFrog LLC",
+    "examined": [
+      "C:\\Program Files\\FlyFrogLLC\\Happ\\Happ.exe (строки и встроенные шаблоны)",
+      "C:\\Program Files\\FlyFrogLLC\\Happ\\happd.exe (строки службы, IPC, WFP, шаблоны TUN)",
+      "HKCU\\Software\\Happ\\OrganizationDefaults\\Preferences (имена ключей и формат)",
+      "%LOCALAPPDATA%\\Happ\\routing.json (структура, version=2)",
+      "C:\\ProgramData\\Happ\\logs\\happd.log (наблюдаемая работа службы)"
+    ],
+    "legalNote": "Использованы только наблюдаемые форматы, значения по умолчанию и архитектурные идеи. Код, ресурсы, иконки и товарные знаки Happ не копируются; реализация строится на GPL-3.0 коде Throne."
+  },
+  "evidenceLevels": {
+    "key-extracted": "Имя ключа реестра/настройки найдено в строках бинарника.",
+    "format-extracted": "Строки формата/полей профиля или шаблона найдены в бинарнике.",
+    "observed-install": "Наблюдалось в установленной копии (может зависеть от пользователя).",
+    "recommended": "Значение выбрано для VPNOpenWRT по ТЗ и не является утверждением о дефолте Happ."
+  },
+  "preferences": [
+    {
+      "id": "H-01",
+      "happ": "Preferences/AdvancedSettings/autoStart",
+      "meaning": "Автозапуск приложения при входе в Windows",
+      "appSettings": ["startup.launchAtLogin"],
+      "appDefault": false,
+      "treatment": "Перенесено. UI запускается задачей планировщика с LeastPrivilege, без UAC; сеть поднимает служба.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-02",
+      "happ": "Preferences/AdvancedSettings/startMinimized",
+      "meaning": "Старт без показа главного окна",
+      "appSettings": ["startup.hideWindowAtLoginOnlyWhenMinimizeToTrayEnabled", "interface.minimizeToTray"],
+      "appDefault": true,
+      "treatment": "В ТЗ окно не открывается только когда включены оба флажка: автозапуск и «Сворачивать в трей». Поэтому сворачивание при входе вычисляется, а не задаётся отдельным пользовательским флажком.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-03",
+      "happ": "Preferences/AdvancedSettings/tun, tunMode, tunProvider",
+      "meaning": "Режим TUN и выбор провайдера TUN (xray/sing-box/tun2proxy)",
+      "appSettings": ["network.engine.mode", "network.engine.kind"],
+      "appDefault": "tun + sing-box",
+      "treatment": "Зафиксировано по ТЗ: только sing-box TUN. Пользовательский выбор провайдера не выносится в UI 1.0.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-04",
+      "happ": "Preferences/AdvancedSettings/tunConfigMode, tunCustomConfigBody",
+      "meaning": "Режим шаблона TUN и пользовательский JSON-конфиг",
+      "appSettings": [],
+      "appDefault": null,
+      "treatment": "Не переносится в пользовательские настройки: конфиг генерируется из правил и не должен позволять обойти fail-closed.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-05",
+      "happ": "Preferences/AdvancedSettings/tunDnsEnable, tunDnsAddress, tunDnsType",
+      "meaning": "DNS внутри TUN-шаблона; в строках Happ при tunDnsEnable=true DNS detour ставится direct",
+      "appSettings": ["network.dns.hijackToCore", "network.dns.remote", "network.dns.matchedRule"],
+      "appDefault": "hijack в ядро; DNS правила идёт через подключение правила",
+      "treatment": "Идея перехвата DNS в TUN сохранена, но опасное detour=direct для доменов правил не копируется: это дало бы DNS-утечку мимо VPN.",
+      "evidence": "format-extracted"
+    },
+    {
+      "id": "H-06",
+      "happ": "Preferences/AdvancedSettings/localDns, dnsFromJson, resolveServerEnable, resolveServerDnsIp, resolveServerDnsDomain",
+      "meaning": "Локальный/системный DNS, DNS из JSON и отдельный resolver для bootstrap",
+      "appSettings": ["network.dns.direct", "network.dns.remote"],
+      "appDefault": "direct: system; remote: https://8.8.8.8/dns-query (tlsName dns.google)",
+      "treatment": "Сведено в два явных резолвера. Адрес/тип/домен из строк Happ (8.8.8.8, dns.google, https://dns.google/dns-query) использованы как источник значений по умолчанию.",
+      "evidence": "key-extracted + format-extracted"
+    },
+    {
+      "id": "H-07",
+      "happ": "Preferences/AdvancedSettings/excludedRoutes",
+      "meaning": "Исключённые из TUN маршруты",
+      "appSettings": ["network.tun.privateRangesBypass", "network.tun.privateRanges"],
+      "appDefault": "privateRanges из Throne, bypass=true",
+      "treatment": "Пользовательский редактор маршрутов не входит в MVP; список фиксирован и согласован с разрешениями WFP guard.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-08",
+      "happ": "Preferences/AdvancedSettings/systemProxy, systemProxyBypassLocal, systemProxyBypassList",
+      "meaning": "Системный HTTP/SOCKS-прокси и обход",
+      "appSettings": [],
+      "appDefault": null,
+      "treatment": "Не используется в 1.0: только TUN, чтобы браузеры и службы не обходили правила через системный прокси. Внутренний mixed-inbound остаётся диагностическим.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-09",
+      "happ": "Preferences/TunnelSettings/Routing/useRouting",
+      "meaning": "Включение маршрутизации по правилам",
+      "appSettings": ["routing.masterSwitchDefault"],
+      "appDefault": false,
+      "treatment": "Общий выключатель на главном экране. В установленной копии Happ routing фактически выключен (useRouting=@Invalid()); это пользовательское состояние не переносится.",
+      "evidence": "key-extracted + observed-install"
+    },
+    {
+      "id": "H-10",
+      "happ": "Preferences/TunnelSettings/Routing/selectedRoutingRule",
+      "meaning": "Выбранный routing-профиль",
+      "appSettings": ["routing/routing.defaults.json:activeProfile"],
+      "appDefault": "default",
+      "treatment": "Активный профиль правил; в поставке стартует пустой default, примеры профилей доступны отдельно.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-11",
+      "happ": "Preferences/TunnelSettings/Routing/geoFilesUserAgent",
+      "meaning": "User-Agent загрузки geo-файлов",
+      "appSettings": [],
+      "appDefault": null,
+      "treatment": "Служебный параметр обновления списков, не настройка UI.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-12",
+      "happ": "Preferences/TunnelSettings/Sniffing/useSniffing",
+      "meaning": "Определение домена по трафику (SNI/HTTP Host/QUIC)",
+      "appSettings": ["network.engine.configBuild.sniffBeforeRouting"],
+      "appDefault": true,
+      "treatment": "Обязательно включено при маршрутизации: без sniff доменные правила не работают для трафика с ECH-риском и для уже установленных соединений.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-13",
+      "happ": "Preferences/TunnelSettings/Fragmentation, Noises, Muxing, PerAppProxy",
+      "meaning": "Фрагментация TLS, шумы, мультиплексирование и проксирование отдельных приложений",
+      "appSettings": [],
+      "appDefault": null,
+      "treatment": "Не входят в обязательные настройки 1.0. Параметры конкретного подключения могут редактироваться на экране «Подключения»; per-app proxy не входит в ТЗ.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-14",
+      "happ": "Preferences/LogSettings/xrayCoreLogLevel",
+      "meaning": "Уровень журнала ядра",
+      "appSettings": ["logging.level"],
+      "appDefault": "info",
+      "treatment": "Уровень журнала приложения; для sing-box маппится в error/warn/info/debug/trace. В журнал попадают домен, правило, подключение и ошибки, но не секреты.",
+      "evidence": "key-extracted"
+    },
+    {
+      "id": "H-15",
+      "happ": "Preferences/language, fontScale, mode",
+      "meaning": "Язык, масштаб шрифта, режим интерфейса",
+      "appSettings": ["interface.language", "interface.availableLanguages"],
+      "appDefault": "system; ru/en",
+      "treatment": "Язык — системный с переключением RU/EN. Масштаб шрифта и тема — вне обязательного объёма, могут быть добавлены без изменения модели правил.",
+      "evidence": "key-extracted"
+    }
+  ],
+  "routingProfileFields": {
+    "note": "Happ хранит routing-профили в JSON; при импорте/экспорте используются PascalCase-ключи, внутренние ключи — camelCase. В VPNOpenWRT формат заменён на routing-profile@1, но смысл списков сохранён.",
+    "fields": [
+      {
+        "happInternal": "GlobalProxy",
+        "happExport": "GlobalProxy",
+        "meaning": "Весь незахваченный трафик идёт через прокси",
+        "appMapping": "defaultTarget (в ТЗ и по умолчанию direct; при импорте GlobalProxy=true требует явного решения пользователя)",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "ProxySites, ProxyIp",
+        "happExport": "ProxySites, ProxyIp",
+        "meaning": "Домены/IP через прокси",
+        "appMapping": "правила с target.kind=connection и слотами подключений",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "DirectSites, DirectIp",
+        "happExport": "DirectSites, DirectIp",
+        "meaning": "Домены/IP напрямую",
+        "appMapping": "правила с target.kind=direct",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "BlockSites, BlockIp",
+        "happExport": "BlockSites, BlockIp",
+        "meaning": "Домены/IP блокируются",
+        "appMapping": "правила с target.kind=block",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "DnsHosts",
+        "happExport": "DnsHosts",
+        "meaning": "Статические DNS-хосты",
+        "appMapping": "не выносится в 1.0",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "DomainStrategy",
+        "happExport": "DomainStrategy",
+        "meaning": "Стратегия разрешения доменов",
+        "appMapping": "network.ipv6.mode: block → ipv4_only для правил; tunnel → prefer_ipv6",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "DomesticDnsDomain, DomesticDnsIp, DomesticDnsType",
+        "happExport": "DomesticDNSDomain, DomesticDNSIP, DomesticDNSType",
+        "meaning": "Прямой/домашний DNS (в строках значения по умолчанию: 8.8.8.8, dns.google, https://dns.google/dns-query)",
+        "appMapping": "network.dns.direct (в нашем дефолте system); альтернативные значения сохранены в network.dns.remote",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "RemoteDnsDomain, RemoteDnsIp, RemoteDnsType",
+        "happExport": "RemoteDNSDomain, RemoteDNSIP, RemoteDNSType",
+        "meaning": "Удалённый DNS для проксируемых доменов",
+        "appMapping": "network.dns.remote: 8.8.8.8, dns.google, https, /dns-query",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "FakeDns",
+        "happExport": "FakeDNS",
+        "meaning": "FakeDNS (подмена IP для доменов)",
+        "appMapping": "не используется в 1.0 (выключено); причины: усложняет проверку адреса, IPv6 и диагностику утечек",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "GeoIpUrl, GeoSiteUrl",
+        "happExport": "Geoipurl, Geositeurl",
+        "meaning": "URL geoip.dat/geosite.dat (в строках по умолчанию Loyalsoldier v2ray-rules-dat)",
+        "appMapping": "источники списков и их обновление; пользовательские URL не являются обязательной настройкой 1.0",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "RouteOrder",
+        "happExport": "RouteOrder",
+        "meaning": "Порядок групп block/proxy/direct: block-proxy-direct, proxy-direct-block, proxy-block-direct, direct-proxy-block, direct-block-proxy",
+        "appMapping": "не импортируется как порядок групп. Заменено единой политикой: специфичность домена, затем правило выше в списке; block/direct/proxy — обычные цели правил",
+        "evidence": "format-extracted"
+      },
+      {
+        "happInternal": "LastUpdated",
+        "happExport": "LastUpdated",
+        "meaning": "Время последнего обновления профиля",
+        "appMapping": "метаданные профиля/списка, не пользовательская настройка",
+        "evidence": "format-extracted"
+      }
+    ]
+  },
+  "ipcAndService": {
+    "observed": {
+      "serviceName": "HappService",
+      "displayName": "Happ Proxy Client Service",
+      "binary": "happd.exe",
+      "account": "LocalSystem",
+      "startMode": "Auto",
+      "ipc": "named pipes \\\\.\\pipe\\happd-N",
+      "enforcement": "WFP filters: разрешения процессам Happ/xray/happd/antifilter, разрешение TUN-интерфейса, блокировка IPv6/DNS/утечек, очистка осиротевших TUN-адаптеров SWD\\Wintun\\{GUID}, перезапуск/очистка при сбое",
+      "commands": [
+        "start-tun", "stop-tun", "tun-status", "flush-dns-cache", "reset-connections",
+        "apply-strict-route", "cleanup-strict-route", "kill-external-processes",
+        "register-proxy-restore", "clear-proxy-restore", "start-process-explorer",
+        "stop-process-explorer", "get-privilege", "privilege-level"
+      ]
+    },
+    "adaptation": [
+      {"happCommand": "start-tun / stop-tun", "appCommand": "enableRouting / disableRouting", "note": "включает не только TUN, но и guard, ядро и применённую сессию; disarm только при явном выключении"},
+      {"happCommand": "tun-status", "appCommand": "getStatus", "note": "статус TUN, guard, ядра, подключений"},
+      {"happCommand": "flush-dns-cache, reset-connections", "appCommand": "flushDnsCache, resetConnections", "note": "диагностические операции без изменения правил"},
+      {"happCommand": "apply-strict-route / cleanup-strict-route", "appCommand": "внутри enableRouting / disableRouting", "note": "WFP-политика принадлежит службе, а не UI; отдельный вызов из UI не может снять guard"},
+      {"happCommand": "kill-external-processes", "appCommand": "не переносится", "note": "массовое завершение чужих процессов опасно и не требуется ТЗ"},
+      {"happCommand": "register-proxy-restore / clear-proxy-restore", "appCommand": "не требуется в 1.0", "note": "системный прокси не используется, только TUN"},
+      {"happCommand": "get-privilege / privilege-level", "appCommand": "getPrivilegeAndHealth", "note": "проверка токена, BFE/WFP и готовности ядра"}
+    ]
+  },
+  "notCarried": [
+    "subs.db и любые подписки/ссылки пользователя; зашифрованный BLOB не копируется и не расшифровывается",
+    "имена серверов, HWID, данные аккаунтов и пользовательские значения реестра Happ",
+    "бинарники xray.exe, tun2proxy-bin.exe, antifilter.exe, happ-diag.exe, happ-tcping.exe, udpgw-server.exe как компоненты нового приложения",
+    "иконки, QML-ресурсы, логотипы и фирменные названия Happ",
+    "пользовательские routing-профили из установленной копии: routing.json пуст (routings=[], activeRoutingName=\"\")"
+  ]
+}

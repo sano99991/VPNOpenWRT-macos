@@ -1,0 +1,60 @@
+{
+  "schema": "vpnopenwrt/routing-profile@1",
+  "id": "work-and-ai",
+  "name": {"ru": "Работа и AI", "en": "Work and AI"},
+  "description": {
+    "ru": "Пример: AI-сервисы и рабочий сайт идут через WireGuard, GitHub — через резервный OpenVPN; остальное напрямую.",
+    "en": "Example: AI services and a work site use WireGuard, GitHub uses the backup OpenVPN; everything else goes direct."
+  },
+  "enabled": true,
+  "defaultTarget": {"kind": "direct"},
+  "connectionSlots": [
+    {
+      "ref": "work-wg",
+      "label": {"ru": "Рабочий WireGuard", "en": "Work WireGuard"},
+      "suggestedType": "wireguard",
+      "note": "Слот подключения. Ключи и адрес сервера в файл правил не входят."
+    },
+    {
+      "ref": "work-ovpn",
+      "label": {"ru": "Резервный OpenVPN", "en": "Backup OpenVPN"},
+      "suggestedType": "openvpn",
+      "note": "Слот подключения. Логин, пароль и .ovpn в файл правил не входят."
+    }
+  ],
+  "rules": [
+    {
+      "id": "work-ai",
+      "name": {"ru": "AI-сервисы", "en": "AI services"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {
+        "domains": ["chatgpt.com", "openai.com", "claude.ai", "perplexity.ai"],
+        "readyLists": ["ai"],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "work-corp",
+      "name": {"ru": "Рабочий сайт", "en": "Work website"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-wg"},
+      "addresses": {
+        "domains": ["example-work.test"],
+        "readyLists": [],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "work-github",
+      "name": {"ru": "GitHub и документация", "en": "GitHub and documentation"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "work-ovpn"},
+      "addresses": {
+        "domains": ["docs.example-docs.test"],
+        "readyLists": ["github"],
+        "ipCidrs": []
+      }
+    }
+  ]
+}

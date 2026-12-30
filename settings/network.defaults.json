@@ -1,0 +1,144 @@
+{
+  "schema": "vpnopenwrt/network-defaults@1",
+  "meta": {
+    "revision": 1,
+    "asOf": "2026-12-23",
+    "status": "implementation-defaults",
+    "basis": [
+      "ТЗ 1.0, разделы 4 и 7",
+      "Happ: шаблон sing-box TUN (auto_route, strict_route, mtu 1500, sniff, hijack-dns, dns-proxy)",
+      "Throne 1.4.7: SettingsValues, generate_route.cpp, generate_dns.cpp, guard/wfp_windows.go",
+      "settings/routing/routing.defaults.json — единая политика правил"
+    ],
+    "note": "Технические значения по умолчанию. Это не готовый sing-box config: итоговый config строится генератором приложения из правил, состояния подключений и этих параметров."
+  },
+  "engine": {
+    "kind": "sing-box",
+    "mode": "tun",
+    "tunRequiredWhileRoutingOn": true,
+    "coreProcessAccount": "LocalSystem",
+    "uiProcessAccount": "interactive standard user, medium integrity",
+    "configBuild": {
+      "sniffBeforeRouting": true,
+      "hijackDnsToCore": true,
+      "domainRulesBeforeIpRules": true,
+      "rejectMatchedButUnavailableTarget": true,
+      "neverFallThroughAfterMatch": true,
+      "finalTarget": "direct",
+      "injectProcessBypassForCoreOnly": true
+    }
+  },
+  "tun": {
+    "interfaceName": "vpnopenwrt-tun",
+    "stack": "mixed",
+    "mtu": 1500,
+    "autoRoute": true,
+    "strictRoute": true,
+    "autoDetectInterface": true,
+    "ipv4": {
+      "address": "172.19.0.1/24"
+    },
+    "ipv6": {
+      "address": "fdfe:dcba:9876::1/96"
+    },
+    "privateRangesBypass": true,
+    "privateRanges": [
+      "10.0.0.0/8",
+      "172.16.0.0/12",
+      "192.168.0.0/16",
+      "169.254.0.0/16",
+      "224.0.0.0/4",
+      "fc00::/7",
+      "fe80::/10",
+      "ff00::/8"
+    ],
+    "excludeDnsToLan": true,
+    "dnsPortsToLan": [53, 853],
+    "note": "autoRoute/strictRoute/mtu/stack взяты из проверяемого шаблона Happ и настроек Throne; privateRanges — из Throne defaultTunPrivateRanges()."
+  },
+  "dns": {
+    "hijackToCore": true,
+    "remote": {
+      "protocol": "https",
+      "ip": "8.8.8.8",
+      "tlsName": "dns.google",
+      "port": 443,
+      "path": "/dns-query",
+      "uri": "https://8.8.8.8/dns-query",
+      "detour": "same-as-rule-target"
+    },
+    "direct": {
+      "protocol": "system",
+      "note": "Системный резолвер для доменов вне правил и для правил с целью direct."
+    },
+    "unmatched": "direct",
+    "matchedRule": "resolver-detoured-through-rule-target",
+    "targetDown": "reject-no-direct-fallback",
+    "blockedTarget": "reject-no-direct-fallback",
+    "cache": {
+      "enabled": true,
+      "capacity": 65536
+    },
+    "leakGuards": {
+      "blockDnsToLanWhileRouting": true,
+      "blockPlainDnsOutsideCore": true,
+      "forbidDirectFallbackForRuleDomains": true
+    },
+    "note": "DNS для домена из правила обязан идти через то же подключение, что и трафик. Это расширение генератора Throne: в 1.4.7 dns-remote имеет detour на основной proxy, а не на каждое подключение."
+  },
+  "ipv6": {
+    "mode": "block",
+    "allowedModes": ["block", "tunnel"],
+    "block": {
+      "captureTun": false,
+      "wfpBlockEgress": true,
+      "dnsStrategyForRuleDomains": "ipv4_only",
+      "directIpv6BlockedWhileRouting": true
+    },
+    "tunnel": {
+      "captureTun": true,
+      "sameRulesAsIpv4": true,
+      "dnsStrategy": "prefer_ipv6",
+      "requiresIpv6InCapturedTun": true
+    },
+    "note": "В режиме block IPv6 при включённой маршрутизации блокируется на WFP, чтобы не было прямого IPv6-выхода; direct-сайты используют IPv4. В режиме tunnel IPv6 заходит в TUN и проходит те же правила, что IPv4."
+  },
+  "failClosed": {
+    "enabled": true,
+    "granularity": "per-connection",
+    "trafficPath": "all-system-traffic-through-tun-with-final-direct-inside-core",
+    "outOfTunEgress": "blocked-by-service-owned-wfp-guard",
+    "guard": {
+      "owner": "privileged service",
+      "technology": "Windows Filtering Platform, ALE_AUTH_CONNECT and IP_FORWARD layers",
+      "independentOfUiProcess": true,
+      "independentOfCoreProcess": true,
+      "persistence": "persistent WFP provider/sublayer/filters, reconciled by service at boot; crash window must be verified in prototype",
+      "onUiCrash": "core, TUN, rules and guard continue; UI reattaches over local IPC",
+      "onCoreCrash": "guard stays armed and blocks off-TUN egress; service restarts core from in-memory session config; other traffic resumes after core is ready",
+      "onConnectionDown": "rules for that connection compile to reject; other connections and unmatched direct traffic continue through core",
+      "onMatchedTargetUnavailable": "reject; never fall through to later rule, another connection or direct",
+      "armBefore": "before the first packet is routed through a newly-created TUN on enable or restore",
+      "disarmOnlyOn": [
+        "master routing switch turned off by user",
+        "explicit Exit",
+        "user logoff or session end",
+        "clean service stop for uninstall or update",
+        "system shutdown only when restoreOnBoot is false; when restoreOnBoot is true the persistent guard stays armed across restart"
+      ]
+    },
+    "wfpAllow": [
+      "loopback traffic",
+      "privileged service and core process (by resolved application ID / executable path)",
+      "traffic entering or leaving the application TUN interface",
+      "DHCP, IPv6 neighbor discovery and link-local control traffic",
+      "private/LAN destinations when tun.privateRangesBypass is true, except TCP/UDP 53 and 853 to LAN"
+    ],
+    "wfpBlock": [
+      "all other outbound ALE auth-connect traffic while routing is on",
+      "all forwarded traffic not using the TUN path",
+      "LAN DNS on 53 and 853 even when LAN bypass is enabled",
+      "all IPv6 egress when ipv6.mode is block"
+    ]
+  }
+}

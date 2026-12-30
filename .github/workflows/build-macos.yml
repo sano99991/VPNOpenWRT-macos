@@ -1,0 +1,41 @@
+name: Build macOS DMG
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'src/**'
+      - 'VPNOpenWRT.pro'
+      - 'resources/**'
+      - 'data/**'
+      - 'packaging/macos/**'
+      - 'tools/build_macos.sh'
+      - '.github/workflows/build-macos.yml'
+
+jobs:
+  macos:
+    runs-on: macos-14
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6.8.3 for macOS
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'macos'
+          target: 'desktop'
+          arch: 'clang_64'
+          cache: true
+
+      - name: Build app bundle and DMG
+        run: bash tools/build_macos.sh
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: VPNOpenWRT-1.0.0-macos-arm64
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,82 @@
+{
+  "schema": "vpnopenwrt/routing-profile@1",
+  "id": "personal-and-block",
+  "name": {"ru": "Личное и блокировки", "en": "Personal and blocking"},
+  "description": {
+    "ru": "Пример: соцсети и видео — через личный VLESS, мессенджер — через семейный WireGuard, реклама блокируется, банк идёт напрямую.",
+    "en": "Example: social media and video use personal VLESS, messenger uses family WireGuard, ads are blocked, banking is direct."
+  },
+  "enabled": true,
+  "defaultTarget": {"kind": "direct"},
+  "connectionSlots": [
+    {
+      "ref": "personal-vless",
+      "label": {"ru": "Личный VLESS", "en": "Personal VLESS"},
+      "suggestedType": "vless",
+      "note": "Слот подключения. Ссылка/подписка и UUID в файл правил не входят."
+    },
+    {
+      "ref": "family-wg",
+      "label": {"ru": "Семейный WireGuard", "en": "Family WireGuard"},
+      "suggestedType": "wireguard",
+      "note": "Слот подключения. Ключи не входят в файл правил."
+    }
+  ],
+  "rules": [
+    {
+      "id": "personal-social",
+      "name": {"ru": "Соцсети", "en": "Social media"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {
+        "domains": ["instagram.com", "facebook.com"],
+        "readyLists": ["meta"],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "personal-video",
+      "name": {"ru": "Видео", "en": "Video"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "personal-vless"},
+      "addresses": {
+        "domains": ["youtube.com"],
+        "readyLists": ["youtube", "netflix"],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "family-messengers",
+      "name": {"ru": "Мессенджеры", "en": "Messengers"},
+      "enabled": true,
+      "target": {"kind": "connection", "connectionRef": "family-wg"},
+      "addresses": {
+        "domains": ["whatsapp.com"],
+        "readyLists": ["whatsapp"],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "ads-block",
+      "name": {"ru": "Блокировка рекламы", "en": "Ad blocking"},
+      "enabled": true,
+      "target": {"kind": "block"},
+      "addresses": {
+        "domains": ["doubleclick.net"],
+        "readyLists": ["ads"],
+        "ipCidrs": []
+      }
+    },
+    {
+      "id": "bank-direct",
+      "name": {"ru": "Банк напрямую", "en": "Banking direct"},
+      "enabled": true,
+      "target": {"kind": "direct"},
+      "addresses": {
+        "domains": ["bank.example.test"],
+        "readyLists": [],
+        "ipCidrs": []
+      }
+    }
+  ]
+}

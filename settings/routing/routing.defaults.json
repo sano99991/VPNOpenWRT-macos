@@ -1,0 +1,83 @@
+{
+  "schema": "vpnopenwrt/routing-defaults@1",
+  "meta": {
+    "revision": 1,
+    "asOf": "2026-12-23",
+    "status": "implementation-defaults",
+    "note": "Стартовый профиль пуст: все адреса идут напрямую. Готовые профили-примеры лежат в routing/profiles/."
+  },
+  "activeProfile": "default",
+  "profiles": [
+    {
+      "schema": "vpnopenwrt/routing-profile@1",
+      "id": "default",
+      "name": {"ru": "По умолчанию", "en": "Default"},
+      "description": {
+        "ru": "Пустой профиль: правила не заданы, весь трафик идёт напрямую.",
+        "en": "Empty profile: no rules, all traffic goes direct."
+      },
+      "enabled": true,
+      "defaultTarget": {"kind": "direct"},
+      "connectionSlots": [],
+      "rules": []
+    }
+  ],
+  "compilation": {
+    "policyVersion": 1,
+    "arrayOrderMeans": "top-is-higher-priority",
+    "stageOrder": ["domain", "ip", "fallback"],
+    "domain": {
+      "userInput": "plain hostname; matches the host and every subdomain",
+      "normalization": [
+        "trim whitespace",
+        "lowercase",
+        "IDNA/ACE (punycode)",
+        "strip one trailing dot",
+        "reject URLs with paths, ports, spaces, IP literals and single-label names"
+      ],
+      "specificity": "more labels win; exact pattern beats suffix at equal label count",
+      "tieBreak": "higher rule in the list",
+      "readyLists": "compiled into suffix/exact domain patterns at release or update time; patterns belong to the referencing rule and take part in the same specificity ordering"
+    },
+    "ip": {
+      "input": "IP address or CIDR, IPv4 or IPv6, canonicalised to network address",
+      "specificity": "longest prefix wins",
+      "tieBreak": "higher rule in the list",
+      "evaluatedAfter": "domain"
+    },
+    "targets": {
+      "kinds": ["connection", "direct", "block"],
+      "unmatched": "defaultTarget (direct)",
+      "matchedTargetUnavailable": "reject; never fall through to another rule, another connection or direct",
+      "matchedBlock": "reject",
+      "matchedDirect": "route direct through the core TUN path"
+    },
+    "dns": {
+      "inheritsOrderFrom": "compiled domain rules",
+      "ruleWithConnection": "DNS query for the matched domain goes through that connection's outbound",
+      "ruleDirect": "direct DNS",
+      "ruleBlock": "reject / do not resolve",
+      "unmatched": "direct DNS",
+      "targetUnavailable": "reject DNS; no direct fallback"
+    }
+  },
+  "conflictDetection": {
+    "enabled": true,
+    "highlightWhen": "overlapping patterns in enabled rules have different effective targets",
+    "differentConnectionSameHost": "conflict: higher rule wins at equal specificity",
+    "differentConnectionSuffixNesting": "partial overlap: more specific domain wins for its subtree; both rules are highlighted as intersecting",
+    "ipOverlap": "conflict if CIDRs overlap and targets differ; longest prefix wins, then higher rule",
+    "readyLists": "materialised patterns participate; UI aggregates intersections by pair of rules with count and up to five examples",
+    "notDetectedStatically": "runtime overlap between a domain rule and an IP rule after DNS resolution; domain is evaluated first, IP rules apply only when no domain pattern matched",
+    "relationLabels": ["identical", "first-contains-second", "second-contains-first", "ip-overlap"]
+  },
+  "importRules": {
+    "format": "vpnopenwrt/rules-export@1",
+    "containsSecrets": false,
+    "connectionBindings": "symbolic slots only; on import the user maps each slot to a local connection; no automatic binding",
+    "defaultTarget": "must be direct in 1.0; a non-direct value from another source is rejected unless the user explicitly confirms converting it into explicit rules",
+    "readyLists": "referenced by catalog id; import validates ids against the installed catalog",
+    "unknownSchema": "reject import and explain; do not partially apply",
+    "duplicates": "keep imported rules as listed and highlight conflicts"
+  }
+}

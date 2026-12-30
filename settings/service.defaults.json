@@ -1,0 +1,124 @@
+{
+  "schema": "vpnopenwrt/windows-service@1",
+  "meta": {
+    "revision": 1,
+    "asOf": "2026-12-23",
+    "status": "implementation-defaults",
+    "basis": [
+      "ТЗ 1.0, разделы 5–7",
+      "Happ: happd.exe — служба LocalSystem, автозапуск, перезапуск при сбое, именованные каналы, WFP, очистка TUN",
+      "Throne 1.4.7: --service/SCM, ProgramData с защищённым DACL, AutoRun.cpp, guard WFP"
+    ],
+    "note": "Имена — рабочие, для форка VPNOpenWRT. Их следует заменить централизованно при выборе финального названия продукта."
+  },
+  "service": {
+    "name": "VPNOpenWRT Core",
+    "shortName": "VPNOpenWRTCore",
+    "binary": "C:\\Program Files\\VPNOpenWRT\\VPNOpenWRTCore.exe",
+    "displayName": "VPNOpenWRT Core (network engine)",
+    "description": "Привилегированное сетевое ядро и WFP-защита VPNOpenWRT. Интерфейс работает без прав администратора.",
+    "account": "LocalSystem",
+    "startType": "delayed-auto",
+    "delayedAutoStart": true,
+    "failureActions": [
+      {"action": "restart", "delayMs": 1000},
+      {"action": "restart", "delayMs": 3000},
+      {"action": "restart", "delayMs": 10000}
+    ],
+    "failureResetPeriodSec": 86400,
+    "failureFlag": true,
+    "stopTimeoutMs": 15000,
+    "preshutdownTimeoutMs": 20000,
+    "dataDir": "%ProgramData%\\VPNOpenWRT",
+    "dataDirAcl": "owner SYSTEM; full control SYSTEM and Administrators only; no reparse points below; files not writable by users",
+    "installDir": "C:\\Program Files\\VPNOpenWRT",
+    "installDirAcl": "write SYSTEM and Administrators; read/execute Users",
+    "workingDirectory": "C:\\Program Files\\VPNOpenWRT"
+  },
+  "processModel": {
+    "uiElevated": false,
+    "coreRunsInServiceProcessOrServiceChild": true,
+    "singBoxEmbeddedInCore": true,
+    "separateGuardProcess": false,
+    "guardLifetime": "owned by service, not tied to UI stdin or core process lifetime",
+    "note": "В Throne 1.4.7 guard завершается вместе с родителем, а kill switch глобален. Для fail-closed на уровне подключений guard должен принадлежать службе и переживать падение UI и core."
+  },
+  "ipc": {
+    "transport": "Windows named pipe",
+    "pipePrefix": "\\\\.\\pipe\\vpnopenwrt-core-",
+    "framing": "length-prefixed JSON, UTF-8, protocolVersion 1",
+    "defaultSession": "one active routing engine per machine; owner is the interactive user who enabled it",
+    "authentication": {
+      "server": "LocalSystem; pipe DACL allows SYSTEM, Administrators and the owning interactive user SID",
+      "ownershipCheck": "UI verifies pipe server SID is SYSTEM or the installed service before sending secrets",
+      "authorization": "service checks client SID and active session; privileged commands require administrator SID",
+      "encryptionInTransit": "local IPC only; no TCP listener; logs and crash dumps must not contain payload secrets"
+    },
+    "commands": [
+      {"name": "getStatus", "purpose": "состояние маршрутизации, ядра, guard, подключений, TUN и WFP"},
+      {"name": "applySession", "purpose": "передать собранный конфиг и секреты подключений в память службы; сохранить только недекретные метаданные"},
+      {"name": "enableRouting", "purpose": "включить общий выключатель: поднять guard/TUN/ядро и применить сессию"},
+      {"name": "disableRouting", "purpose": "штатно остановить ядро, удалить TUN-адаптер/маршруты, снять guard, восстановить сеть"},
+      {"name": "updateRoutingState", "purpose": "обновить активные подключения и правила без полного перезапуска, если это поддерживает ядро"},
+      {"name": "restartCore", "purpose": "перезапустить сетевое ядро с той же сессией; используется супервизором и кнопкой диагностики"},
+      {"name": "flushDnsCache", "purpose": "сбросить DNS-кэш ядра и Windows"},
+      {"name": "resetConnections", "purpose": "сбросить установленные соединения ядра, не меняя правил"},
+      {"name": "recoverNetwork", "purpose": "удалить осиротевшие TUN-адаптеры, маршруты, WFP-фильтры и задачи своего продукта; вызывается явно или при саморемонте"},
+      {"name": "getPrivilegeAndHealth", "purpose": "проверить токен, целостность WFP/BFE и готовность ядра без раскрытия секретов"}
+    ]
+  },
+  "state": {
+    "sessionFile": "%ProgramData%\\VPNOpenWRT\\state\\session.json",
+    "containsSecrets": false,
+    "fields": [
+      "routingDesired",
+      "restoreOnBoot",
+      "activeConnectionIds",
+      "ownerUserSid",
+      "guardGeneration",
+      "updatedAt"
+    ],
+    "bootReconcile": [
+      "удалить/пересоздать только собственные WFP-фильтры и проверить их целостность",
+      "если routingDesired=true и restoreOnBoot=true — держать guard в armed до восстановления сессии UI; не выпускать трафик напрямую",
+      "если restoreOnBoot=false (автозапуск выключен, пользователь явно завершил работу или сессия штатно завершена) — снять guard и очистить осиротевшие TUN/маршруты",
+      "после входа UI передаёт расшифрованную DPAPI сессию службе; только тогда поднимается TUN и ядро; restoreOnBoot — снимок на момент завершения работы/перезагрузки"
+    ]
+  },
+  "secrets": {
+    "protection": "Windows DPAPI (CryptProtectData/CryptUnprotectData), CurrentUser scope",
+    "storedAt": "%LOCALAPPDATA%\\VPNOpenWRT\\secrets.dat",
+    "encryptedBy": "unprivileged UI process",
+    "decryptedBy": "unprivileged UI process only when building/applying a session",
+    "servicePersistence": "never persists decrypted secrets; holds them only in service process memory for core restarts",
+    "forbiddenPlaces": [
+      "logs and exported logs",
+      "rules export",
+      "crash dumps",
+      "session.json",
+      "rule profiles",
+      "subscription cache if it contains credentials or full share URLs"
+    ],
+    "threatModel": "Защищает покоящиеся секреты от других учётных записей, копирования файлов и облачной синхронизации. Не защищает от вредоносного кода, выполняемого под той же учётной записью Windows."
+  },
+  "cleanup": {
+    "onDisableRouting": [
+      "остановить ядро",
+      "удалить TUN-адаптер, созданный ядром, и его маршруты",
+      "удалить WFP-фильтры и sublayer продукта",
+      "восстановить системный прокси/DNS, если приложение их меняло (в режиме TUN не требуется)"
+    ],
+    "onExit": [
+      "выполнить disableRouting",
+      "остановить службу, если она не нужна другим операциям",
+      "удалить временные файлы"
+    ],
+    "onUninstall": [
+      "остановить UI и службу",
+      "выполнить disableRouting и recoverNetwork",
+      "удалить службу, задачи автозапуска продукта, автозапуск HKCU/HKLM своего продукта, ярлыки, правила брандмауэра и WFP-объекты",
+      "удалить Program Files и, по выбору пользователя, данные %ProgramData% и %LOCALAPPDATA%",
+      "проверить, что интернет работает без адаптеров, маршрутов, служб и фильтров продукта"
+    ]
+  }
+}

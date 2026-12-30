@@ -1,0 +1,97 @@
+{
+  "schema": "vpnopenwrt/app-settings@1",
+  "meta": {
+    "revision": 1,
+    "asOf": "2026-12-23",
+    "status": "implementation-defaults",
+    "basis": [
+      "ТЗ 1.0 от 23.12.2026",
+      "Happ 4.5.3 (624): ключи Preferences, формат routing-профиля и наблюдаемые значения",
+      "Throne 1.4.7: SettingsValues и текущая установка"
+    ],
+    "note": "Значения предназначены для первичного заполнения БД нового приложения. Секреты, подписки, ключи и пользовательские данные сюда не входят."
+  },
+  "interface": {
+    "language": "system",
+    "availableLanguages": ["ru", "en"],
+    "theme": "system",
+    "minimizeToTray": true,
+    "tray": {
+      "showIcon": true,
+      "menu": [
+        {
+          "id": "open",
+          "label": {"ru": "Открыть", "en": "Open"}
+        },
+        {
+          "id": "toggle_routing",
+          "label": {"ru": "Включить или выключить маршрутизацию", "en": "Enable or disable routing"}
+        },
+        {
+          "id": "exit",
+          "label": {"ru": "Выход", "en": "Exit"}
+        }
+      ],
+      "iconStateColors": {
+        "off": "#808080",
+        "starting": "#F0A020",
+        "on": "#2E9E44",
+        "degraded": "#D64545"
+      },
+      "stateMeaning": {
+        "off": "Маршрутизация выключена, защита снята.",
+        "starting": "Идёт запуск, остановка или переподключение.",
+        "on": "Маршрутизация включена, все ранее активные подключения работают.",
+        "degraded": "Маршрутизация включена, но часть подключений недоступна; сайты этих подключений блокируются, защита активна."
+      }
+    }
+  },
+  "startup": {
+    "launchAtLogin": false,
+    "restorePreviouslyActiveConnections": true,
+    "hideWindowAtLoginOnlyWhenMinimizeToTrayEnabled": true,
+    "requestAdministratorForUi": false,
+    "uiAutostartMechanism": "per-user Task Scheduler logon task with LeastPrivilege"
+  },
+  "routing": {
+    "masterSwitchDefault": false,
+    "unmatchedTarget": "direct",
+    "rememberActiveConnections": true,
+    "failClosedPerConnection": true,
+    "notifications": {
+      "enabled": true,
+      "connectionLost": true,
+      "reconnecting": true,
+      "restored": false,
+      "coreRestarted": true
+    },
+    "reconnect": {
+      "enabled": true,
+      "initialDelayMs": 1000,
+      "multiplier": 2,
+      "maxDelayMs": 30000,
+      "jitterRatio": 0.2,
+      "attemptsBeforeManualIntervention": 0,
+      "resetAfterHealthyMs": 60000
+    }
+  },
+  "subscriptions": {
+    "manualUpdate": true,
+    "autoUpdate": {
+      "enabledByDefault": false,
+      "intervalMinutes": 30,
+      "respectServerInterval": false,
+      "onUpdateKeepUserEditedNames": true,
+      "onUpdateNeverOverwriteConnectionSecretsOutsideTheSubscription": true
+    }
+  },
+  "logging": {
+    "level": "warn",
+    "levels": ["error", "warn", "info", "debug", "trace"],
+    "recordDomainDecisions": true,
+    "redactSecretsOnExport": true,
+    "maxFileSizeMb": 20,
+    "retainedFiles": 5,
+    "retentionDays": 14
+  }
+}
