@@ -13,6 +13,14 @@ QByteArray SecretStore::entropy()
     return kHeader;
 }
 
+bool SecretStore::clear(QString* error)
+{
+    // Android Keystore entries are keyed by the generated blob; removing
+    // secrets.bin drops the only reference to them.
+    Q_UNUSED(error);
+    return true;
+}
+
 bool SecretStore::available()
 {
     return true;
