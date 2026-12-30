@@ -16,6 +16,8 @@
 #include <QSaveFile>
 #include <QUrl>
 
+#include <algorithm>
+
 namespace vpn {
 namespace {
 constexpr int kHealthIntervalMs = 350;
@@ -27,20 +29,6 @@ QString shellQuote(const QString& value)
 {
     return QStringLiteral("'%1'").arg(QString(value).replace(
         QLatin1Char('\''), QStringLiteral("'\\''")));
-}
-
-QString appleScriptQuote(const QString& value)
-{
-    return QStringLiteral("\"%1\"").arg(QString(value)
-        .replace(QLatin1Char('\\'), QStringLiteral("\\\\"))
-        .replace(QLatin1Char('"'), QStringLiteral("\\\"")));
-}
-
-bool hasPasswordlessSudo()
-{
-    QProcess check;
-    check.start(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("true")});
-    return check.waitForFinished(2000) && check.exitCode() == 0;
 }
 
 // Runs sing-box as root, but keeps the UI untouched: a root watcher stops the
@@ -58,6 +46,20 @@ QString macElevatedShellScript(const QString& corePath, const QString& configPat
 }
 #endif
 } // namespace
+
+#ifdef Q_OS_MAC
+void CoreProcess::setSudoPassword(const QString& password)
+{
+    m_sudoPassword = password;
+}
+
+bool CoreProcess::canStartWithoutPassword()
+{
+    QProcess check;
+    check.start(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("true")});
+    return check.waitForFinished(1500) && check.exitCode() == 0;
+}
+#endif
 
 CoreProcess::CoreProcess(QObject* parent)
     : QObject(parent)
@@ -181,19 +183,34 @@ void CoreProcess::start(const QString& corePath, const QJsonObject& config, cons
     QFile::remove(stopFlag);
     const QString script = macElevatedShellScript(corePath, configPath, stopFlag,
                                                   QCoreApplication::applicationPid());
-    if (hasPasswordlessSudo()) {
+    QByteArray passwordBytes = m_sudoPassword.toUtf8();
+    m_sudoPassword.fill(QLatin1Char('\0'));
+    m_sudoPassword.clear();
+    if (canStartWithoutPassword()) {
         Logger::instance().info(
             QStringLiteral("starting privileged core via sudo -n: %1 run -c %2")
                 .arg(corePath, configPath));
         m_process->start(QStringLiteral("sudo"),
                          {QStringLiteral("-n"), QStringLiteral("sh"), QStringLiteral("-c"), script});
-    } else {
+    } else if (!passwordBytes.isEmpty()) {
         Logger::instance().info(
-            QStringLiteral("starting privileged core with administrator authorization: %1 -c %2")
+            QStringLiteral("starting privileged core via sudo -S: %1 run -c %2")
                 .arg(corePath, configPath));
-        const QString appleScript = QStringLiteral("do shell script %1 with administrator privileges")
-            .arg(appleScriptQuote(script));
-        m_process->start(QStringLiteral("osascript"), {QStringLiteral("-e"), appleScript});
+        m_process->start(QStringLiteral("sudo"),
+                         {QStringLiteral("-S"), QStringLiteral("-p"), QStringLiteral(""),
+                          QStringLiteral("sh"), QStringLiteral("-c"), script});
+        const QByteArray pipeInput = passwordBytes + QByteArrayLiteral("\n");
+        std::fill(passwordBytes.begin(), passwordBytes.end(), char(0));
+        passwordBytes.clear();
+        QObject::connect(m_process, &QProcess::started, this, [this, pipeInput]() {
+            m_process->write(pipeInput);
+            m_process->closeWriteChannel();
+        }, Qt::SingleShotConnection);
+    } else {
+        Logger::instance().warn(QStringLiteral("core start cancelled: no administrator password"));
+        cleanupConfigFile();
+        setState(State::Error, tr("Administrator password is required to start the core"));
+        return;
     }
 #else
     Logger::instance().info(
@@ -267,9 +284,10 @@ void CoreProcess::onProcessFinished(int exitCode, QProcess::ExitStatus status)
         return;
 
 #ifdef Q_OS_MAC
-    if (m_tail.contains(QStringLiteral("User canceled"), Qt::CaseInsensitive)
-        || m_tail.contains(QStringLiteral("User cancelled"), Qt::CaseInsensitive)) {
-        const QString detail = tr("Administrator authorization was cancelled");
+    if (m_tail.contains(QStringLiteral("Sorry, try again"), Qt::CaseInsensitive)
+        || m_tail.contains(QStringLiteral("incorrect password attempt"), Qt::CaseInsensitive)
+        || m_tail.contains(QStringLiteral("authentication failure"), Qt::CaseInsensitive)) {
+        const QString detail = tr("Incorrect macOS administrator password");
         Logger::instance().warn(detail);
         setState(State::Error, detail);
         return;
