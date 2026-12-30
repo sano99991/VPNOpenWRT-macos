@@ -106,6 +106,7 @@ private:
     void resolveConflicts();
     void showSelfDiagnostics();
     void repairRuntime();
+    void resetKeysAndSubscriptions();
     void onRuleItemChanged(QTableWidgetItem* item);
     void addProfile();
     void deleteActiveProfile();
