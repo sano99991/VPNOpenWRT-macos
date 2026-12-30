@@ -53,7 +53,6 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QPlainTextEdit>
-#include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -187,12 +186,12 @@ QString friendlyCoreError(const QString& detail)
     if (isAdminRequiredError(detail)) {
 #ifdef Q_OS_MAC
         return I18n::t(
-            "Creating a TUN interface on macOS requires administrator privileges. "
-            "Close the app and press “Run as administrator”, enter your macOS password, "
-            "then enable routing again.",
-            "Создание TUN-интерфейса в macOS требует прав администратора. "
-            "Закройте приложение, нажмите «Запустить от имени администратора», введите пароль "
-            "macOS и снова включите маршрутизацию.");
+            "Creating a TUN interface on macOS requires administrator authorization for the "
+            "sing-box core. Confirm the macOS password prompt when enabling routing; the app "
+            "itself stays running and keeps your settings and keys.",
+            "Для создания TUN-интерфейса в macOS ядру sing-box нужны права администратора. "
+            "Подтвердите запрос пароля macOS при включении маршрутизации: приложение не "
+            "перезапускается, настройки и ключи остаются на месте.");
 #else
         return I18n::t(
             "Creating a TUN adapter requires administrator rights. "
@@ -315,9 +314,11 @@ void MainWindow::buildTray()
     m_trayQuitAction = menu->addAction(I18n::t("Exit", "Выход"));
     connect(m_trayOpenAction, &QAction::triggered, this, &MainWindow::showWindow);
     connect(m_trayToggleAction, &QAction::triggered, this, [this]() {
+#ifndef Q_OS_MAC
         if (m_permissionError && m_core->state() == CoreProcess::State::Error)
             relaunchElevated();
         else
+#endif
             toggleRouting();
     });
     connect(m_trayQuitAction, &QAction::triggered, this, &MainWindow::quitApplication);
@@ -428,9 +429,11 @@ QWidget* MainWindow::buildHomePage()
     m_routeButton->setMinimumHeight(58);
     m_routeButton->setCursor(Qt::PointingHandCursor);
     connect(m_routeButton, &QPushButton::clicked, this, [this]() {
+#ifndef Q_OS_MAC
         if (m_permissionError && m_core->state() == CoreProcess::State::Error)
             relaunchElevated();
         else
+#endif
             toggleRouting();
     });
     layout->addWidget(m_routeButton);
@@ -736,10 +739,10 @@ void MainWindow::refreshHome()
 #endif
 #ifdef Q_OS_MAC
     notices.append(I18n::t(
-        "macOS preview build: the core runs as a user process authorized via macOS administrator "
-        "prompt; creating a utun interface requires administrator privileges.",
-        "Предварительная сборка для macOS: ядро запускается с подтверждением прав администратора macOS; "
-        "для создания utun-интерфейса нужны права администратора."));
+        "macOS preview build: enabling routing authorizes only the sing-box core with your macOS "
+        "password; the application is not restarted.",
+        "Предварительная сборка для macOS: при включении маршрутизации права запрашиваются только "
+        "для ядра sing-box; само приложение не перезапускается."));
 #else
     notices.append(I18n::t(
         "Preview build: the privileged service and WFP fail-closed guard are not installed; the core "
@@ -2686,12 +2689,14 @@ QWidget* MainWindow::buildSettingsPage()
         content);
 #elif defined(Q_OS_MAC)
     auto* serviceNote = new QLabel(
-        I18n::t("macOS: creating a utun interface requires administrator privileges. "
-                "Use “Run as administrator” to authorize the core with your macOS account password. "
-                "Launch at login is configured via a user LaunchAgent.",
-                "macOS: создание utun-интерфейса требует прав администратора. "
-                "Нажмите «Запустить от имени администратора» и введите пароль учётной записи macOS. "
-                "Автозапуск настраивается через пользовательский LaunchAgent."),
+        I18n::t("macOS: creating a utun interface requires administrator authorization for the "
+                "sing-box core. Confirm the macOS password prompt when you enable routing; the app "
+                "is not restarted and keeps all settings and VPN keys. Launch at login is "
+                "configured via a user LaunchAgent.",
+                "macOS: создание utun-интерфейса требует подтверждения прав администратора для "
+                "ядра sing-box. При включении маршрутизации введите пароль macOS — приложение не "
+                "перезапускается и сохраняет все настройки и ключи доступа. Автозапуск "
+                "настраивается через пользовательский LaunchAgent."),
         content);
     serviceNote->setWordWrap(true);
     serviceNote->setStyleSheet(QStringLiteral("color: #92400e;"));
@@ -3330,7 +3335,16 @@ void MainWindow::restartCoreIfRunning()
 
 void MainWindow::onCoreStateChanged(CoreProcess::State state, const QString& detail)
 {
+#ifdef Q_OS_MAC
+    // No privileged app relaunch on macOS: only the core requests authorization.
+    m_permissionError = false;
+    if (state == CoreProcess::State::Error && m_store.state().settings.routingEnabled) {
+        m_store.state().settings.routingEnabled = false;
+        persist();
+    }
+#else
     m_permissionError = state == CoreProcess::State::Error && isAdminRequiredError(detail);
+#endif
     refreshHome();
     refreshConnectionsTable();
     updateTray();
@@ -3393,38 +3407,10 @@ void MainWindow::relaunchElevated()
 #ifdef Q_OS_ANDROID
     return;
 #elif defined(Q_OS_MAC)
-    const auto shellQuote = [](const QString& value) {
-        return QStringLiteral("'%1'").arg(QString(value).replace(
-            QLatin1Char('\''), QStringLiteral("'\\''")));
-    };
-    const auto appleQuote = [](const QString& value) {
-        return QStringLiteral("\"%1\"").arg(QString(value)
-            .replace(QLatin1Char('\\'), QStringLiteral("\\\\"))
-            .replace(QLatin1Char('"'), QStringLiteral("\\\"")));
-    };
-    QStringList parts;
-    parts.append(shellQuote(QCoreApplication::applicationFilePath()));
-    for (const QString& arg : QCoreApplication::arguments().mid(1)) {
-        if (arg != QStringLiteral("--autostart"))
-            parts.append(shellQuote(arg));
-    }
-    const QString script = QStringLiteral("do shell script %1 with administrator privileges")
-        .arg(appleQuote(parts.join(QLatin1Char(' '))));
-    QProcess process;
-    process.start(QStringLiteral("osascript"), {QStringLiteral("-e"), script});
-    if (!process.waitForFinished(15000) || process.exitCode() != 0) {
-        const QString output = QString::fromUtf8(process.readAllStandardError()
-                                                 + process.readAllStandardOutput()).trimmed();
-        if (output.contains(QStringLiteral("canceled"), Qt::CaseInsensitive)
-            || output.contains(QStringLiteral("cancelled"), Qt::CaseInsensitive))
-            return;
-        Logger::instance().error(QStringLiteral("macOS elevation failed: %1").arg(output));
-        QMessageBox::warning(this, I18n::t("Administrator rights", "Права администратора"),
-                             output.isEmpty() ? QStringLiteral("osascript failed") : output);
-        return;
-    }
-    Logger::instance().info(QStringLiteral("relaunching elevated by user request"));
-    quitApplication();
+    // Deliberately disabled on macOS: restarting the GUI with root privileges
+    // created a separate /var/root profile (empty window, default English UI,
+    // Keychain without the user's VPN keys). Only the core is authorized now.
+    return;
 #else
     const QString exe = QCoreApplication::applicationFilePath();
     QStringList args;
@@ -3612,12 +3598,14 @@ void MainWindow::prepareStartup(bool launchedAtAutostart)
                I18n::t("Started in the background. Use the tray icon to open the window.",
                        "Запущено в фоне. Откройте окно через значок в трее."));
     }
+#ifndef Q_OS_MAC
     if (settings.routingEnabled && settings.restoreActiveConnections) {
         QTimer::singleShot(250, this, [this]() {
             if (m_store.state().settings.routingEnabled && !m_core->isActive())
                 startRouting();
         });
     }
+#endif
 }
 
 } // namespace vpn
