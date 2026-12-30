@@ -31,6 +31,7 @@
 #include <QCursor>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QDialog>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
@@ -186,12 +187,12 @@ QString friendlyCoreError(const QString& detail)
     if (isAdminRequiredError(detail)) {
 #ifdef Q_OS_MAC
         return I18n::t(
-            "Creating a TUN interface on macOS requires administrator authorization for the "
-            "sing-box core. Confirm the macOS password prompt when enabling routing; the app "
-            "itself stays running and keeps your settings and keys.",
+            "Creating a TUN interface on macOS requires administrator rights for sing-box. "
+            "Enter your macOS account password in the authorization dialog and try again; "
+            "the application is not restarted and keeps your settings and keys.",
             "Для создания TUN-интерфейса в macOS ядру sing-box нужны права администратора. "
-            "Подтвердите запрос пароля macOS при включении маршрутизации: приложение не "
-            "перезапускается, настройки и ключи остаются на месте.");
+            "Введите пароль учётной записи macOS в окне авторизации и повторите запуск: "
+            "приложение не перезапускается, настройки и ключи остаются на месте.");
 #else
         return I18n::t(
             "Creating a TUN adapter requires administrator rights. "
@@ -739,10 +740,10 @@ void MainWindow::refreshHome()
 #endif
 #ifdef Q_OS_MAC
     notices.append(I18n::t(
-        "macOS preview build: enabling routing authorizes only the sing-box core with your macOS "
-        "password; the application is not restarted.",
-        "Предварительная сборка для macOS: при включении маршрутизации права запрашиваются только "
-        "для ядра sing-box; само приложение не перезапускается."));
+        "macOS preview build: enabling routing asks for your macOS password to start only the "
+        "sing-box core; the application is not restarted.",
+        "Предварительная сборка для macOS: при включении маршрутизации запрашивается пароль macOS "
+        "только для запуска ядра sing-box; само приложение не перезапускается."));
 #else
     notices.append(I18n::t(
         "Preview build: the privileged service and WFP fail-closed guard are not installed; the core "
@@ -1156,6 +1157,48 @@ void MainWindow::repairRuntime()
         6000);
     if (m_store.state().settings.routingEnabled && !m_core->isActive())
         startRouting();
+}
+
+void MainWindow::resetKeysAndSubscriptions()
+{
+    const auto answer = QMessageBox::question(
+        this,
+        I18n::t("Reset keys & subscriptions", "Сбросить ключи и подписки"),
+        I18n::t("Delete all saved VPN keys/secrets, subscriptions, connections and slot bindings? "
+                "Rules, chosen sites and interface settings will be kept. You can then add a "
+                "subscription again to refresh the bound access key.",
+                "Удалить все сохранённые ключи/секреты VPN, подписки, подключения и привязки "
+                "слотов? Правила, выбранные сайты и настройки интерфейса сохранятся. После этого "
+                "можно заново добавить подписку, чтобы обновить привязанный ключ доступа."),
+        QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
+    if (answer != QMessageBox::Yes)
+        return;
+
+    Logger::instance().warn(QStringLiteral("reset keys and subscriptions requested by user"));
+    if (m_store.state().settings.routingEnabled)
+        stopRouting();
+    else
+        m_core->stop();
+
+    AppState& state = m_store.state();
+    state.subscriptions.clear();
+    state.connections.clear();
+    state.bindings.clear();
+    m_slotConnection.clear();
+    m_selectorDefaults.clear();
+    m_store.state().settings.routingEnabled = false;
+    QString error;
+    if (!m_store.clearSecrets(&error)) {
+        QMessageBox::warning(this, I18n::t("Reset failed", "Не удалось сбросить"),
+                             error);
+        return;
+    }
+    persist();
+    refreshAll();
+    statusBar()->showMessage(
+        I18n::t("Keys, subscriptions and connections removed. Add a subscription to refresh.",
+                "Ключи, подписки и подключения удалены. Добавьте подписку для обновления."),
+        8000);
 }
 
 void MainWindow::onRuleItemChanged(QTableWidgetItem* item)
@@ -2689,14 +2732,14 @@ QWidget* MainWindow::buildSettingsPage()
         content);
 #elif defined(Q_OS_MAC)
     auto* serviceNote = new QLabel(
-        I18n::t("macOS: creating a utun interface requires administrator authorization for the "
-                "sing-box core. Confirm the macOS password prompt when you enable routing; the app "
-                "is not restarted and keeps all settings and VPN keys. Launch at login is "
-                "configured via a user LaunchAgent.",
-                "macOS: создание utun-интерфейса требует подтверждения прав администратора для "
-                "ядра sing-box. При включении маршрутизации введите пароль macOS — приложение не "
-                "перезапускается и сохраняет все настройки и ключи доступа. Автозапуск "
-                "настраивается через пользовательский LaunchAgent."),
+        I18n::t("macOS: creating a utun interface requires administrator rights for sing-box. "
+                "When you enable routing, enter your macOS account password in the app's "
+                "authorization dialog — the app is not restarted and keeps all settings and "
+                "VPN keys. Launch at login is configured via a user LaunchAgent.",
+                "macOS: создание utun-интерфейса требует прав администратора для sing-box. "
+                "При включении маршрутизации введите пароль учётной записи macOS в окне "
+                "авторизации — приложение не перезапускается и сохраняет все настройки и ключи "
+                "доступа. Автозапуск настраивается через пользовательский LaunchAgent."),
         content);
     serviceNote->setWordWrap(true);
     serviceNote->setStyleSheet(QStringLiteral("color: #92400e;"));
@@ -2719,6 +2762,12 @@ QWidget* MainWindow::buildSettingsPage()
                                                "Самодиагностика и восстановление"), content);
     connect(diagButton, &QPushButton::clicked, this, &MainWindow::showSelfDiagnostics);
     form->addRow(QString(), diagButton);
+
+    auto* resetButton = new QPushButton(I18n::t("Reset keys & subscriptions",
+                                                 "Сбросить ключи и подписки"), content);
+    resetButton->setStyleSheet(QStringLiteral("QPushButton { color: #b91c1c; }"));
+    connect(resetButton, &QPushButton::clicked, this, &MainWindow::resetKeysAndSubscriptions);
+    form->addRow(QString(), resetButton);
 
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_MAC)
     auto* bootRow = new QHBoxLayout;
@@ -3284,6 +3333,35 @@ bool MainWindow::startRouting()
         persist();
         refreshAll();
         return false;
+    }
+#endif
+
+#ifdef Q_OS_MAC
+    // Ask for the macOS account password in our own visible dialog before
+    // starting the core (no hidden osascript prompt, no app relaunch).
+    if (!m_core->canStartWithoutPassword()) {
+        QInputDialog authDialog(this);
+        authDialog.setWindowTitle(I18n::t("Administrator authorization", "Права администратора"));
+        authDialog.setLabelText(I18n::t(
+            "macOS requires administrator rights to create a TUN interface.\n"
+            "Enter your macOS account password to start sing-box. The application "
+            "will not be restarted; your settings and VPN keys stay intact.",
+            "macOS требует прав администратора для создания TUN-интерфейса.\n"
+            "Введите пароль учётной записи macOS для запуска sing-box. Приложение "
+            "не перезапускается, настройки и ключи VPN остаются на месте."));
+        authDialog.setTextEchoMode(QLineEdit::Password);
+        authDialog.setOkButtonText(I18n::t("Start", "Запустить"));
+        authDialog.setCancelButtonText(I18n::t("Cancel", "Отмена"));
+        if (authDialog.exec() != QDialog::Accepted) {
+            Logger::instance().info(QStringLiteral("core start cancelled by user"));
+            state.settings.routingEnabled = false;
+            persist();
+            refreshAll();
+            return false;
+        }
+        m_core->setSudoPassword(authDialog.textValue());
+    } else {
+        m_core->setSudoPassword(QString());
     }
 #endif
 
