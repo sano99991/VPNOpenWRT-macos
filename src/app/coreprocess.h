@@ -31,6 +31,13 @@ public:
                const QString& clashSecret, int clashPort);
     void stop();
 
+#ifdef Q_OS_MAC
+    // Supplies the macOS account password for sudo -S; consumed once on start()
+    // and wiped from memory immediately afterwards.
+    void setSudoPassword(const QString& password);
+    static bool canStartWithoutPassword();
+#endif
+
     // Runtime selector switch without regenerating the config: the only state
     // change allowed while the core is running (enable/disable a connection).
     void setSelector(const QString& selectorTag, const QString& member);
@@ -66,6 +73,9 @@ private:
     bool m_healthPending = false;
     int m_healthAttempts = 0;
     QString m_tail;
+#ifdef Q_OS_MAC
+    QString m_sudoPassword;
+#endif
 };
 
 } // namespace vpn
