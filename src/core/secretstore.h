@@ -20,6 +20,9 @@ public:
     static QJsonObject unprotectJson(const QByteArray& blob, QString* error = nullptr);
 
     static QByteArray entropy();
+
+    // Removes the platform-backed secret material (Keychain item on macOS).
+    static bool clear(QString* error = nullptr);
 };
 
 } // namespace vpn
